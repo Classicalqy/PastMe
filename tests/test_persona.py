@@ -8,9 +8,9 @@ from unittest import TestCase
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from dearme.coverage import LOCAL_TIME
-from dearme.persona import build, fingerprint
-from dearme.profile_source import Turn, collect, load
+from pastme.coverage import LOCAL_TIME
+from pastme.persona import build, fingerprint
+from pastme.profile_source import Turn, collect, load
 from scripts import phase1
 
 BASE = datetime(2024, 12, 31, 23, 58, tzinfo=LOCAL_TIME)

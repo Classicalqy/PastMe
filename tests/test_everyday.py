@@ -4,10 +4,10 @@ from datetime import datetime, timedelta
 import json
 from unittest import TestCase
 
-from dearme.coverage import LOCAL_TIME
-from dearme.everyday import build, KINDS, QUESTIONS
-from dearme.persona import fingerprint
-from dearme.profile_source import Turn
+from pastme.coverage import LOCAL_TIME
+from pastme.everyday import build, KINDS, QUESTIONS
+from pastme.persona import fingerprint
+from pastme.profile_source import Turn
 from scripts.phase1 import render
 
 

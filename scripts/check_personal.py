@@ -8,10 +8,10 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from dearme.daybook import open_book
-from dearme.personal import PersonalAgent
-from dearme.recall import MAX_RECORDS
-from dearme.semantic import open_local
+from pastme.daybook import open_book
+from pastme.personal import PersonalAgent
+from pastme.recall import MAX_RECORDS
+from pastme.semantic import open_local
 
 
 def offline(_messages):

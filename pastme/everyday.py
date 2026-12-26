@@ -98,7 +98,7 @@ def build(rows, cutoff, previous=None, note=None):
 
 def reading_copy(profiles):
     """Build a private, script-free copy from the very same reviewed rows."""
-    lines = ["# Dear Me · 有空的时候", "",
+    lines = ["# Past Me · 有空的时候", "",
              "四期生活画像 · 私人阅读版", "",
              "先读每期的一句原话。后面有同题拟写、连续提问和逐条出处。", ""]
     for p in profiles:

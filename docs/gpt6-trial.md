@@ -1,6 +1,6 @@
 # GPT-6 Luna 跨时间对话实测
 
-使用 [24 条虚构发言](../dearme/showcase.py) 和 OpenAI API 的 `gpt-6-luna`。后端将入选的原话发送给模型，不发送预写回答。实验未读取个人聊天导出。
+使用 [24 条虚构发言](../pastme/showcase.py) 和 OpenAI API 的 `gpt-6-luna`。后端将入选的原话发送给模型，不发送预写回答。实验未读取个人聊天导出。
 
 首轮共提交 10 个问题，收到 8 份模型回复和 2 条本地无匹配提示。8 份回复的请求耗时中位数为 3.382 秒，包含本机检索、网络往返和回复校验。每个引用都能在当期快照中找到，无一晚于所选月末。下表概括观察结果，完整问答、引用日期及单次耗时见[首轮原始输出](gpt6-trial.json)。
 
@@ -35,7 +35,7 @@
 
 > 花了两周。我不后悔，重做时间顺序的对照让我心里踏实多了。
 
-“心里踏实多了”不能确定地推出“不后悔”。在 [agent.py](../dearme/agent.py) 的提示词中增加了对感受、态度和动机的约束，要求保留原话未说明的部分。重启服务后，用相同的模型、记忆和两句提问重新开始对话。
+“心里踏实多了”不能确定地推出“不后悔”。在 [agent.py](../pastme/agent.py) 的提示词中增加了对感受、态度和动机的约束，要求保留原话未说明的部分。重启服务后，用相同的模型、记忆和两句提问重新开始对话。
 
 **[复测追问的回复](gpt6-follow-up.json)**
 
@@ -49,10 +49,10 @@
 
 ```bash
 # 完整测试，包含最后一组追问
-python -m dearme.trial
+python -m pastme.trial
 
 # 只测最后一组追问
-python -m dearme.trial --follow-up-only
+python -m pastme.trial --follow-up-only
 ```
 
-逐项核对 `kind`、`sources` 和 `body`。在 [showcase.py](../dearme/showcase.py) 里按日期查找对应发言，核对时间、事件和情绪。两个 JSON 文件只保留虚构用例的请求结果，不含密钥和会话句柄。
+逐项核对 `kind`、`sources` 和 `body`。在 [showcase.py](../pastme/showcase.py) 里按日期查找对应发言，核对时间、事件和情绪。两个 JSON 文件只保留虚构用例的请求结果，不含密钥和会话句柄。

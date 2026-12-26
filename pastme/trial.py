@@ -17,8 +17,8 @@ def run(port, *, follow_up_only=False):
     url = f"http://127.0.0.1:{port}"
     with urlopen(url + "/", timeout=5) as page:
         html = page.read().decode()
-    model = html.split('name="dearme-model" content="')[1].split('"')[0]
-    if 'name="dearme-missing-key"' in html:
+    model = html.split('name="pastme-model" content="')[1].split('"')[0]
+    if 'name="pastme-missing-key"' in html:
         raise SystemExit("Set OPENAI_API_KEY before running the trial.")
     rows = []
 

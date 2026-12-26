@@ -8,10 +8,10 @@ import {Logo, Modal, useSaved} from './ui.tsx'
 import './style.css'
 import {Daybook} from './Daybook.tsx'
 
-const calendar = !!document.querySelector('meta[name="dearme-calendar"]')
-const model = document.querySelector<HTMLMetaElement>('meta[name="dearme-model"]')?.content
+const calendar = !!document.querySelector('meta[name="pastme-calendar"]')
+const model = document.querySelector<HTMLMetaElement>('meta[name="pastme-model"]')?.content
 const modelName = model === 'gpt-6-luna' ? 'GPT-6 Luna' : model === 'gpt-6-sol' ? 'GPT-6 Sol' : model
-const needsKey = !!document.querySelector('meta[name="dearme-missing-key"]')
+const needsKey = !!document.querySelector('meta[name="pastme-missing-key"]')
 const demo = demoArchive(fixture)
 const archive = model ? {...openAIArchive(demo,model), needsKey} : demo
 const newThread = (date:string):Thread => ({id:crypto.randomUUID(), date, turns:[]})
@@ -99,7 +99,7 @@ function App() {
         {!history.length && <p className="muted">你的第一段对话会留在这里。</p>}
       </div>
     </Modal>}
-    {panel === 'about' && <Modal title="关于 Dear Me" close={closePanel}>
+    {panel === 'about' && <Modal title="关于 Past Me" close={closePanel}>
       <div className="help">
         <p>在时间轴上选一个月末，问问那时的自己。收到回答后，可以展开当时的原话，或把同一个问题交给另外三个时期的自己。</p>
         {model ? <>
@@ -113,5 +113,5 @@ function App() {
     </Modal>}
   </div>
 }
-if(calendar) document.title = 'Dear Me · 记忆日历'
+if(calendar) document.title = 'Past Me · 记忆日历'
 createRoot(document.getElementById('root')!).render(calendar ? <Daybook/> : <App/>)

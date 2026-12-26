@@ -63,15 +63,15 @@ def handler(files, ask, model, book=None, personal=None):
             if path in ("/", "/calendar" if book is not None else "/openai"):
                 mime, content = files["/"]
                 if book is not None:
-                    meta = '<meta name="dearme-calendar" content="active">'
+                    meta = '<meta name="pastme-calendar" content="active">'
                     if personal is not None:
-                        meta += f'<meta name="dearme-personal" content="{escape(model)}">'
+                        meta += f'<meta name="pastme-personal" content="{escape(model)}">'
                         if not openai_api.read_key():
-                            meta += '<meta name="dearme-missing-key" content="1">'
+                            meta += '<meta name="pastme-missing-key" content="1">'
                 else:
-                    meta = f'<meta name="dearme-model" content="{escape(model)}">'
+                    meta = f'<meta name="pastme-model" content="{escape(model)}">'
                     if not openai_api.read_key():
-                        meta += '<meta name="dearme-missing-key" content="1">'
+                        meta += '<meta name="pastme-missing-key" content="1">'
                 content = content.replace(b"<head>", b"<head>" + meta.encode(), 1)
                 return self.send_bytes(200, mime, content)
             if path not in files:
@@ -119,7 +119,7 @@ def handler(files, ask, model, book=None, personal=None):
 
 def serve(port, app, title):
     with ThreadingHTTPServer(("127.0.0.1", port), app) as server:
-        print(f"Dear Me · {title} · http://127.0.0.1:{server.server_port}/", flush=True)
+        print(f"Past Me · {title} · http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

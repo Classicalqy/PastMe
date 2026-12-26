@@ -5,12 +5,12 @@ import json
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from dearme.agent import InvalidReply, UnknownContext
-from dearme.cloud import ProviderError
-from dearme.coverage import LOCAL_TIME
-from dearme.daybook import Daybook
-from dearme.personal import MAX_AGE, MAX_TURNS, PersonalAgent
-from dearme.profile_source import Turn
+from pastme.agent import InvalidReply, UnknownContext
+from pastme.cloud import ProviderError
+from pastme.coverage import LOCAL_TIME
+from pastme.daybook import Daybook
+from pastme.personal import MAX_AGE, MAX_TURNS, PersonalAgent
+from pastme.profile_source import Turn
 
 
 NOW = datetime(2025, 12, 14, 15, tzinfo=LOCAL_TIME)
@@ -266,14 +266,14 @@ class DialogueTests(TestCase):
         self.assertIn("刚听到一个后来的消息", instruction)
 
     def test_old_turns_expire_even_with_newer_parent(self):
-        with patch("dearme.personal.monotonic", return_value=10):
+        with patch("pastme.personal.monotonic", return_value=10):
             p, *_ = self.respond("旧问题", "旧回答")
-        with patch("dearme.personal.monotonic", return_value=60):
+        with patch("pastme.personal.monotonic", return_value=60):
             last, *_ = self.respond("新问题", "新回答", p)
         args = dict(self.base, question="继续", action="preview", parent=last)
-        with patch("dearme.personal.monotonic", return_value=100):
+        with patch("pastme.personal.monotonic", return_value=100):
             v = self.agent.query(args)
-        with patch("dearme.personal.monotonic", return_value=10+MAX_AGE):
+        with patch("pastme.personal.monotonic", return_value=10+MAX_AGE):
             with self.assertRaises(ProviderError):
                 self.agent.query(dict(args, action="send", preview=v["preview"], use=[]))
             _, fresh, packet, _ = self.respond("继续", "嗯", last)

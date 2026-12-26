@@ -44,7 +44,7 @@ __pycache__/
 .ipynb_checkpoints/
 node_modules/
 
-# Frontend artifacts and synthetic snapshots compiled by dearme.showcase
+# Frontend artifacts and synthetic snapshots compiled by pastme.showcase
 /frontend/dist/
 /frontend/src/showcase.json
 

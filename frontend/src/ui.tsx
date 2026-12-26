@@ -3,8 +3,11 @@ import {ArrowUp, Bookmark, Check, Copy, X, Feather} from 'lucide-react'
 import {type Memory, dotted, period} from './archive.ts'
 
 export function useSaved<T>(id:string, initial:T) {
+  const key='pastme.demo.'+id
+  // Keep existing demo sessions and bookmarks readable after the rename.
+  const previousKey='dearme.demo.'+id
   const [data,set] = useState<T>(()=>{
-    try {return JSON.parse(localStorage.getItem('dearme.demo.'+id)??'null') ?? initial}
+    try {return JSON.parse(localStorage.getItem(key)??localStorage.getItem(previousKey)??'null') ?? initial}
     catch {return initial}
   })
   const [failed,fail]=useState(false)
@@ -12,9 +15,13 @@ export function useSaved<T>(id:string, initial:T) {
   useEffect(()=>{
     if(previous.current===data) return
     previous.current=data
-    try {localStorage.setItem('dearme.demo.'+id,JSON.stringify(data));fail(false)}
+    try {
+      localStorage.setItem(key,JSON.stringify(data))
+      localStorage.removeItem(previousKey)
+      fail(false)
+    }
     catch {fail(true)}
-  },[id,data])
+  },[key,previousKey,data])
   return [data,set,failed] as const
 }
 export function Art({index}:{index:number}) {
@@ -28,7 +35,7 @@ export function Seal({date}:{date:string}) {
     <path d="M84 41h76M84 68h76M102 33l11-11 8 9 11-15 14 17M117 34l6-7m5-5 4 4 4-4"/>
     <g stroke="none" fill="currentColor" textAnchor="middle" fontFamily="Georgia,serif">
       <text x="122" y="60" fontSize="17" fontWeight="bold">{dotted(date)}</text>
-      <text x="122" y="84" fontSize="10.5" letterSpacing="1.6">DEAR ME</text>
+      <text x="122" y="84" fontSize="10.5" letterSpacing="1.6">PAST ME</text>
     </g>
   </svg>
 }
@@ -94,5 +101,5 @@ export function Composer({date,send,busy,suggest,live}:{date:string;send:(text:s
 }
 
 export function Logo(){
-  return <div className="brand"><Feather strokeWidth={1.25} size={34}/><span>Dear Me<span className="accent">.</span></span></div>
+  return <div className="brand"><Feather strokeWidth={1.25} size={34}/><span>Past Me<span className="accent">.</span></span></div>
 }

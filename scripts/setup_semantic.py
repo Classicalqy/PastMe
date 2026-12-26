@@ -9,7 +9,7 @@ from shutil import copyfileobj
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from dearme.semantic import FILES, MODEL, REVISION, verified
+from pastme.semantic import FILES, MODEL, REVISION, verified
 
 
 def main():

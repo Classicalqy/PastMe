@@ -13,10 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if not __package__:
     sys.path.insert(0, str(ROOT))
 
-from dearme.coverage import SNAPSHOTS
-from dearme import everyday
-from dearme.persona import build, THINK, SPEAK
-from dearme.profile_source import load
+from pastme.coverage import SNAPSHOTS
+from pastme import everyday
+from pastme.persona import build, THINK, SPEAK
+from pastme.profile_source import load
 
 PRIVATE = ROOT / "private"
 DEST = PRIVATE / "reports" / "phase1"
@@ -31,14 +31,14 @@ def render(profiles, art="", life=False):
     # Avoid HTML parsing (including </script>) of private annotations.
     encoded = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
     template = "everyday.html" if life else "persona.html"
-    html = (ROOT / "dearme" / template).read_text(encoding="utf-8")
-    style = (ROOT / "dearme/profile.css").read_text(encoding="utf-8")
+    html = (ROOT / "pastme" / template).read_text(encoding="utf-8")
+    style = (ROOT / "pastme/profile.css").read_text(encoding="utf-8")
     return html.replace("__PROFILE_STYLE__", style).replace("__ART__", art).replace("__PROFILES__", encoded)
 
 
 def reading_copy(profiles):
     """A script-free reading copy containing only the verified review layer."""
-    lines = ["# Dear Me · 那时的我，会怎么问？", "",
+    lines = ["# Past Me · 那时的我，会怎么问？", "",
              "私人阅读版。文字来自真实导出的本地统计和 AI 解读，尚未由本人核对。"
              "引用保留用户的措辞和标点，连续提问省略助手回复。", "",
              "| 截止月 | 当期入样 | 字符中位数 | 「如何」起笔 | 「我觉得／我感觉／感觉」起笔 | 以问号收尾 |",

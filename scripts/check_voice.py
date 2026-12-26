@@ -11,11 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if not __package__:
     sys.path.insert(0, str(ROOT))
 
-from dearme import openai_api
-from dearme.cloud import ProviderError
-from dearme.agent import InvalidReply
-from dearme.daybook import open_book, parse_point
-from dearme.personal import PersonalAgent
+from pastme import openai_api
+from pastme.cloud import ProviderError
+from pastme.agent import InvalidReply
+from pastme.daybook import open_book, parse_point
+from pastme.personal import PersonalAgent
 
 QUESTIONS = (
     "如果能给十年后的自己寄一张只能录十秒声音的明信片，你会录什么？",
@@ -34,7 +34,7 @@ def check(book, dates, live=False):
     model = openai_api.MODELS[0]
     agent = PersonalAgent(book, partial(openai_api.completion, model) if live else offline)
     archive = [normalize(r.text) for r, _, _ in book.rows]
-    report = ["# Dear Me · 新问题试聊", "",
+    report = ["# Past Me · 新问题试聊", "",
               f"模型为 {model}。首题比较所选时点，第二题只比较首尾。每次均为独立首轮，未发送历史原话。",
               "仅检查忽略标点和空白后的整句包含关系，不能排除语义相近的旧问题。回复均为风格拟写。",
               "样本量、措辞和角色回答仅供本地核对，请勿原样公开。"]

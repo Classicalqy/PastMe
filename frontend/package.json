@@ -1,10 +1,10 @@
 {
-  "name":"dear-me-archive",
+  "name":"past-me",
   "private":true,
   "version":"0.1.0",
   "type":"module",
   "scripts":{
-    "data":"cd .. && python -m dearme.showcase",
+    "data":"cd .. && python -m pastme.showcase",
     "prebuild":"npm run data",
     "predev":"npm run data",
     "pretest":"npm run data",

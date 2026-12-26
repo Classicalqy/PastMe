@@ -10,7 +10,7 @@ const load=name=>readFileSync(join(folder,name),'utf8')
 const program=html=>html.split('<script>')[1].split('</script>')[0]
 const life=process.argv.includes('--life')
 const template=life?'everyday.html':'persona.html'
-const source=program(readFileSync(new URL('../dearme/'+template,import.meta.url),'utf8'))
+const source=program(readFileSync(new URL('../pastme/'+template,import.meta.url),'utf8'))
 const files=['index','2024-12','2025-12','2026-06','2026-12']
 for(const file of files){
   const html=load(file+'.html')

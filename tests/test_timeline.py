@@ -10,11 +10,11 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from dearme.chatgpt import ChatGPTAdapter
-from dearme.coverage import SNAPSHOTS, analyze, end_exclusive, measure
-from dearme.demo import demo_export
-from dearme.ingest import Conversation, Message
-from dearme.report import render
+from pastme.chatgpt import ChatGPTAdapter
+from pastme.coverage import SNAPSHOTS, analyze, end_exclusive, measure
+from pastme.demo import demo_export
+from pastme.ingest import Conversation, Message
+from pastme.report import render
 from scripts import phase0
 
 

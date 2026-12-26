@@ -6,12 +6,12 @@ import json
 from unittest import TestCase
 from unittest.mock import Mock
 
-from dearme.agent import InvalidReply, UnknownContext
-from dearme.cloud import ProviderError
-from dearme.coverage import LOCAL_TIME
-from dearme.daybook import Daybook
-from dearme.personal import PersonalAgent
-from dearme.profile_source import Turn
+from pastme.agent import InvalidReply, UnknownContext
+from pastme.cloud import ProviderError
+from pastme.coverage import LOCAL_TIME
+from pastme.daybook import Daybook
+from pastme.personal import PersonalAgent
+from pastme.profile_source import Turn
 
 
 def message(call):
@@ -258,7 +258,7 @@ class PortraitTests(TestCase):
         self.assertNotIn("2028年",str(s))
 
     def test_only_known_cited_iso_dates_are_distinguished_from_long_numbers(self):
-        from dearme.personal import blocked,decode
+        from pastme.personal import blocked,decode
         rows=tuple(m for m in self.agent.items if "光学" in m.text)
         self.assertTrue(blocked("2025-06-10"))
         s=self.build(self.load(),[note(detail="2025-06-10 在写光学实验报告")])

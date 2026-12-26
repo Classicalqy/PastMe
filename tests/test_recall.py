@@ -7,14 +7,14 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from dearme import semantic
-from dearme.agent import InvalidReply
-from dearme.cloud import ProviderError
-from dearme.coverage import LOCAL_TIME
-from dearme.daybook import Daybook
-from dearme.personal import PersonalAgent
-from dearme.profile_source import Turn
-from dearme.recall import HALF_LIFE, elaboration, time_weight
+from pastme import semantic
+from pastme.agent import InvalidReply
+from pastme.cloud import ProviderError
+from pastme.coverage import LOCAL_TIME
+from pastme.daybook import Daybook
+from pastme.personal import PersonalAgent
+from pastme.profile_source import Turn
+from pastme.recall import HALF_LIFE, elaboration, time_weight
 
 
 NOW = datetime(2026, 12, 24, 18, 30, tzinfo=LOCAL_TIME)

@@ -5,13 +5,13 @@ import json
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from dearme import exploration as ex, openai_api
-from dearme.agent import InvalidReply, UnknownContext
-from dearme.cloud import ProviderError
-from dearme.coverage import LOCAL_TIME
-from dearme.daybook import Daybook
-from dearme.personal import PersonalAgent
-from dearme.profile_source import Turn
+from pastme import exploration as ex, openai_api
+from pastme.agent import InvalidReply, UnknownContext
+from pastme.cloud import ProviderError
+from pastme.coverage import LOCAL_TIME
+from pastme.daybook import Daybook
+from pastme.personal import PersonalAgent
+from pastme.profile_source import Turn
 
 
 def query(text, days=30, around=0):
@@ -257,7 +257,7 @@ class ExplorationTests(TestCase):
                          dict(mode="memory"),dict(offerExamples=True),dict(profileFromBrowser=[])]:
             with self.assertRaises(ValueError):
                 self.compose(v,**mutation)
-        with patch("dearme.personal.monotonic", return_value=1e18), self.assertRaises(ProviderError):
+        with patch("pastme.personal.monotonic", return_value=1e18), self.assertRaises(ProviderError):
             self.compose(v)
         with self.assertRaises(ProviderError):
             self.plan(question="我的密码是什么")
@@ -296,8 +296,8 @@ class ExplorationTests(TestCase):
         self.assertEqual(len(ex.retrieve([ex.Search("实验报告",0)],items,
                                          self.when+timedelta(minutes=1),None,10)),2)
 
-    @patch("dearme.openai_api.read_key",return_value="offline")
-    @patch("dearme.cloud.chat")
+    @patch("pastme.openai_api.read_key",return_value="offline")
+    @patch("pastme.cloud.chat")
     def test_model_transport_uses_its_own_strict_schema(self, chat, _key):
         from functools import partial
         self.agent.explore = partial(openai_api.structured,openai_api.MODELS[0])

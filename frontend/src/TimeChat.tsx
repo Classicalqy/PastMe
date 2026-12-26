@@ -6,9 +6,9 @@ import {initialSelection, personal, personalError, type Preview, type Quote, typ
   type Example, type Exploration, type Facet, type Snapshot} from './personal.ts'
 import './timechat.css'
 
-export const personalModel = document.querySelector<HTMLMetaElement>('meta[name="dearme-personal"]')?.content
+export const personalModel = document.querySelector<HTMLMetaElement>('meta[name="pastme-personal"]')?.content
 const label = personalModel==='gpt-6-sol'?'GPT-6 Sol':'GPT-6 Luna'
-const missing = !!document.querySelector('meta[name="dearme-missing-key"]')
+const missing = !!document.querySelector('meta[name="pastme-missing-key"]')
 type Entry = {question:string,reply:Letter,voice?:Voice,examples:Example[]}
 const questions = [
   '你当时对哪些科研问题感兴趣？',

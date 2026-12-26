@@ -10,10 +10,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if not __package__:  # Also support python scripts/phase0.py in an uninstalled clone.
     sys.path.insert(0, str(ROOT))
 
-from dearme.chatgpt import ChatGPTAdapter
-from dearme.coverage import analyze, end_exclusive
-from dearme.demo import demo_export
-from dearme.report import render
+from pastme.chatgpt import ChatGPTAdapter
+from pastme.coverage import analyze, end_exclusive
+from pastme.demo import demo_export
+from pastme.report import render
 
 RAW = ROOT / "private" / "raw"
 REPORTS = ROOT / "private" / "reports"

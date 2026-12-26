@@ -4,9 +4,9 @@ from datetime import datetime
 import json
 from unittest import TestCase
 
-from dearme.coverage import LOCAL_TIME
-from dearme.daybook import Daybook
-from dearme.profile_source import Turn
+from pastme.coverage import LOCAL_TIME
+from pastme.daybook import Daybook
+from pastme.profile_source import Turn
 
 
 def entry(when, text, chat="A", **options):

@@ -4,9 +4,9 @@ import json
 from unittest import TestCase
 from unittest.mock import Mock
 
-from dearme.agent import Agent, InvalidReply, MAX_TURNS, UnknownContext, decode, memories
-from dearme.retrieval import retrieve
-from dearme.showcase import GREETINGS, STORIES
+from pastme.agent import Agent, InvalidReply, MAX_TURNS, UnknownContext, decode, memories
+from pastme.retrieval import retrieve
+from pastme.showcase import GREETINGS, STORIES
 
 
 class AgentTests(TestCase):

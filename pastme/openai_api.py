@@ -9,7 +9,7 @@ MODELS = ("gpt-6-luna", "gpt-6-sol")
 REPLY_FORMAT = {
     "type": "json_schema",
     "json_schema": {
-        "name": "dear_me_reply", "strict": True,
+        "name": "past_me_reply", "strict": True,
         "schema": {
             "type": "object",
             "properties": {

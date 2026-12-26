@@ -2,8 +2,8 @@
 
 from unittest import TestCase
 
-from dearme.coverage import SNAPSHOTS
-from dearme.showcase import STORIES, build_showcase
+from pastme.coverage import SNAPSHOTS
+from pastme.showcase import STORIES, build_showcase
 
 
 class ShowcaseTests(TestCase):

@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Dear Me · 四季手记</title>
+<title>Past Me · 四季手记</title>
 <style>
 __PROFILE_STYLE__</style>
 </head>
 <body>
-<div id="page"><header><div class="brand">Dear Me<b>.</b></div><span class="tag">私人档案 · 仅在本机</span></header>
+<div id="page"><header><div class="brand">Past Me<b>.</b></div><span class="tag">私人档案 · 仅在本机</span></header>
 <nav id="nav" aria-label="切换时间"></nav>
 <main id="main"></main><footer id="foot"></footer></div>
 <script id="data" type="application/json">__PROFILES__</script>
@@ -60,7 +60,7 @@ function topics(title,v){
 function detail(p){
  const r=note(p)
  const start=p.first||'无当期样本'
- const mast=`<section class="hero"><div class="art"></div><div class="eyebrow">${month(p)}　/　Dear Me</div>
+ const mast=`<section class="hero"><div class="art"></div><div class="eyebrow">${month(p)}　/　Past Me</div>
   <h1>${r?escapeText(r.headline):month(p)+' 的我'}</h1>
   <p class="lede">${r?escapeText(r.intro):'本地计算的表达指标，未附加个人解读。'}</p>
   <div class="minor">当期首条 ${start}　·　最近记录 ${p.last||'—'}<br>当期 ${num(p.period.n)} 条文字　/　${num(p.stage.n)} 条表达样本　/　${p.stage.chats} 个入样会话</div></section>`

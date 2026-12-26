@@ -5,12 +5,12 @@ import json
 from unittest import TestCase
 from unittest.mock import Mock
 
-from dearme.agent import InvalidReply, UnknownContext
-from dearme.cloud import ProviderError
-from dearme.coverage import LOCAL_TIME
-from dearme.daybook import Daybook
-from dearme.personal import PersonalAgent
-from dearme.profile_source import Turn
+from pastme.agent import InvalidReply, UnknownContext
+from pastme.cloud import ProviderError
+from pastme.coverage import LOCAL_TIME
+from pastme.daybook import Daybook
+from pastme.personal import PersonalAgent
+from pastme.profile_source import Turn
 
 
 class VoiceTests(TestCase):

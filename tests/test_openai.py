@@ -9,9 +9,9 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from dearme import cloud, openai_api
-from dearme.agent import Agent
-from dearme.server import handler
+from pastme import cloud, openai_api
+from pastme.agent import Agent
+from pastme.server import handler
 
 
 class OpenAIGatewayTests(TestCase):
@@ -59,8 +59,8 @@ class OpenAIGatewayTests(TestCase):
         self.assertEqual(self.call(path="/calendar")[0], 404)
         with patch.object(openai_api, "read_key") as key:
             page = self.call(path="/", book=book)[1]
-            self.assertIn(b"dearme-calendar", page)
-            self.assertNotIn(b"dearme-model", page)
+            self.assertIn(b"pastme-calendar", page)
+            self.assertNotIn(b"pastme-model", page)
             self.assertEqual(self.call(self.request, book=book)[0], 404)
             self.assertEqual(self.call(path="/openai", book=book)[0], 404)
             for origin in (None, "null", "http://localhost:4000", "https://example.invalid"):
@@ -77,12 +77,12 @@ class OpenAIGatewayTests(TestCase):
         request = dict(date="2024-02-29",question="今天在忙什么？",action="preview")
         route = "/api/personal"
         for options in ({},dict(book=book)):
-            self.assertNotIn(b"dearme-personal", self.call(path="/",**options)[1])
+            self.assertNotIn(b"pastme-personal", self.call(path="/",**options)[1])
             self.assertEqual(self.call(request,path=route,**options)[0],404)
         options = dict(book=book,personal=personal)
         page = self.call(path="/",**options)[1]
-        self.assertIn(b"dearme-personal", page)
-        self.assertNotIn(b"dearme-model", page)
+        self.assertIn(b"pastme-personal", page)
+        self.assertNotIn(b"pastme-model", page)
         self.assertEqual(self.call(self.request, **options)[0],404)
         for origin in [None,"null","https://example.invalid","http://127.0.0.1:4177"]:
             self.assertEqual(self.call(request,path=route,origin=origin,**options)[0],403)
@@ -98,11 +98,11 @@ class OpenAIGatewayTests(TestCase):
 
     def test_configuration_hot_reload_and_no_request_with_missing_key(self):
         with patch.dict("os.environ", {"OPENAI_API_KEY": ""}):
-            self.assertIn(b"dearme-missing-key", self.call(path="/")[1])
+            self.assertIn(b"pastme-missing-key", self.call(path="/")[1])
             self.assertEqual(self.call(self.request)[0], 503)
             self.assertEqual(self.call(path="/private/openai.env")[0], 404)
             self.key_file.write_text(f'# config\nOPENAI_API_KEY="{self.key}"\n',encoding="utf8")
-            self.assertNotIn(b"dearme-missing-key", self.call(path="/")[1])
+            self.assertNotIn(b"pastme-missing-key", self.call(path="/")[1])
             self.assertEqual(openai_api.read_key(), self.key)
             self.key_file.write_text("OPENAI_API_KEY=another",encoding="utf8")
         self.assertEqual(openai_api.read_key(), self.key)
@@ -112,7 +112,7 @@ class OpenAIGatewayTests(TestCase):
         for path in ("/", "/openai"):
             status, page = self.call(path=path)
             self.assertEqual(status, 200)
-            self.assertIn(b'dearme-model" content="gpt-6-luna"', page)
+            self.assertIn(b'pastme-model" content="gpt-6-luna"', page)
         self.assertEqual(self.call(path="/unknown")[0], 404)
         self.assertEqual(self.call(self.request, path="/api/ask/unknown")[0], 404)
         cloud.HTTPSConnection.assert_not_called()

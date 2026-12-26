@@ -1,0 +1,94 @@
+.daybook { --measure:min(954px, 100% - 2 * var(--gutter)); padding-bottom:30px }
+.daybook header { height:84px }
+.daybook .story { gap:20px }
+.daybook .postcard { height:clamp(152px,19vh,188px) }
+.daybook .hero-text { gap:6px }
+.daybook .postcard:before { background:linear-gradient(90deg,#fff4e2ec,#fff5e6aa 32%,transparent 68%) }
+.daybook .db-shuffle { color:var(--rust); font-size:14px; padding-block:10px }
+.daybook input { color:inherit; font:inherit; background:transparent; border:0; min-width:0 }
+.daybook input:focus-visible { outline:2px solid #ba876a; outline-offset:3px; border-radius:3px }
+.db-query,.db-calendar,.db-page { border:1px solid var(--line); background:var(--sheet); border-radius:14px }
+.db-query { padding:10px 12px 10px 20px; gap:19px; box-shadow:0 3px 10px #714c2410 }
+.db-query input[type=date] { color:var(--rust); font-size:14px; max-width:145px }
+.db-query input[type=text] { flex:1; border-left:1px solid var(--line); padding:3px 0 3px 18px; font-size:16px }
+.db-query button { background:var(--rust); color:#fff; width:36px; height:36px; border-radius:50%; justify-content:center }
+.db-query button:hover { background:#783c28 }
+.db-pair { display:grid; grid-template-columns:minmax(0,1fr) 315px; gap:20px; align-items:start }
+.db-picker { display:grid; gap:12px }
+.db-calendar { padding:15px 19px 13px }
+.db-month { font:600 18px var(--serif) }
+.db-grid { display:grid; grid-template-columns:repeat(7,1fr); text-align:center; gap:3px 1px; margin-top:10px }
+.db-grid span { font-size:12px; color:var(--soft); line-height:26px }
+.db-grid button { height:35px; width:35px; justify-self:center; position:relative; border-radius:50%; color:#918273; font:15px Georgia,serif }
+.db-grid .has-turn { color:var(--ink); font-weight:600 }
+.db-grid .has-turn:after,.db-legend:before { content:''; display:inline-block; width:4px; height:4px; border-radius:50%; background:#bf714a }
+.db-grid .has-turn:after { position:absolute; bottom:2px; left:calc(50% - 2px) }
+.db-grid button:hover { background:#f3e5d6 }
+.db-grid button[aria-pressed=true] { background:var(--rust); color:white }
+.db-grid [aria-pressed=true]:after { background:#f8d8b6 }
+.db-legend { text-align:center; font-size:12px; color:var(--soft); padding:15px 0 }
+.db-legend:before { margin:0 6px 3px 0 }
+.db-time { border-top:1px solid var(--line); padding-top:12px; font-size:13px }
+.db-time input { padding:4px; background:#f5f1e9; border-radius:5px; width:115px }
+.db-time button { padding:4px 11px; color:var(--rust); border-radius:6px }
+.db-time [aria-pressed=true] { background:#f7e9dc }
+.db-neighbors button { display:flex; align-items:center; gap:7px; font-size:12px; color:var(--soft); padding:5px }
+.db-neighbors button:not(:disabled):hover { color:var(--rust) }
+.db-neighbors button:disabled { opacity:.5 }
+.db-neighbors time { display:block; font-variant-numeric:tabular-nums }
+.db-page { padding:clamp(18px,3vw,32px); box-shadow:0 4px 16px #68402d05 }
+.db-caption { gap:4px; flex-wrap:wrap }
+.db-caption h2 { font:600 23px/1.5 var(--serif) }
+.db-caption span,.db-note,.db-trace,.db-recent p,.db-recent summary span,.db-timeline small,.daybook footer { color:var(--soft); font-size:12px; line-height:1.8 }
+.db-answer { font:500 19px/1.95 var(--serif); margin:12px 0 21px; text-wrap:pretty }
+.db-trace { border-top:1px solid var(--line); padding-top:13px; font-size:13px }
+.db-trace button { padding:4px 0 }
+.db-timeline { margin:12px 0 0; list-style:none; padding:0 0 0 4px }
+.db-timeline li { position:relative; padding:0 0 15px 18px }
+.db-timeline li:not(:last-child):before { content:''; position:absolute; inset:8px auto -8px 0; width:1px; background:var(--line) }
+.db-timeline li:after { content:''; position:absolute; top:8px; left:-3px; width:7px; height:7px; border-radius:50%; background:#b87150 }
+.db-line { gap:5px 12px; align-items:baseline; flex-wrap:wrap; font-size:14px }
+.db-line time { color:var(--rust); font:15px Georgia,serif; font-variant-numeric:tabular-nums }
+.db-line small { margin-left:auto }
+.db-timeline blockquote { background:#f8f4eb; border-radius:8px; margin-top:10px; padding:10px 15px; white-space:pre-wrap; overflow-wrap:anywhere; font:16px/1.8 var(--serif) }
+.db-timeline blockquote div { color:var(--soft); font:12px/1.7 system-ui,sans-serif }
+.db-note { margin:7px 0 0 }
+.db-recent { margin-top:18px; border-top:1px solid var(--line); padding-top:14px }
+.db-recent summary { color:var(--rust); cursor:pointer; font-size:14px }
+.db-recent summary span { margin-left:7px }
+.db-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:15px; margin-block:15px; font-size:13px; line-height:2 }
+.db-stats h3 { font:600 16px/2 var(--serif) }
+.db-stats span { color:var(--soft); white-space:nowrap }
+.daybook footer { text-align:center; padding-top:6px }
+@media(max-width:850px) {
+  .db-pair { grid-template-columns:minmax(0,1fr) 282px; gap:14px }
+  .db-calendar { padding-inline:12px }
+}
+@media(max-width:720px) {
+  .daybook header { height:65px }
+  .daybook .story { gap:12px }
+  .daybook .postcard { height:132px }
+  .daybook .db-shuffle { font-size:13px; gap:5px }
+  .daybook .identity { gap:7px }
+  .daybook h1 { font-size:clamp(23px,6.5vw,32px) }
+  .db-pair { display:flex; flex-direction:column; align-items:stretch }
+  .db-calendar { display:flex; flex-direction:column; padding:0 17px 8px }
+  .db-time { order:-1; border:0; border-bottom:1px solid var(--line); padding:11px 0; margin-bottom:9px }
+  .db-caption h2 { font-size:21px }
+  .db-answer { font-size:18px; margin-bottom:14px }
+  .db-query { padding:8px; gap:8px; flex-wrap:wrap }
+  .db-query input[type=date] { width:125px; font-size:13px }
+  .db-query input[type=text] { padding-left:10px }
+  .db-query input[type=text]::placeholder { font-size:13px }
+  .db-query button { width:32px; height:32px }
+  .db-grid button { width:min(35px,100%) }
+  .db-stats { grid-template-columns:1fr }
+}
+@media(max-width:510px) {
+  .db-query { display:grid; grid-template-columns:1fr 36px; padding:10px 13px; gap:8px }
+  .db-query input[type=date] { grid-column:span 2; max-width:none; width:100%; border-bottom:1px solid var(--line); padding-bottom:8px }
+  .db-query input[type=text] { border:0; padding-left:0 }
+  .db-line { display:grid; grid-template-columns:1fr auto; gap:2px }
+  .db-line span { grid-row:2; grid-column:span 2 }
+  .daybook .mode.live { font-size:11px; padding-inline:5px }
+}

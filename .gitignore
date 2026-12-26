@@ -1,0 +1,52 @@
+# Keep all real inputs, extracted files, course transcripts and derived data here.
+private/
+
+# Fallback for common export files accidentally copied outside private/.
+*.[zZ][iI][pP]
+conversations*.json
+chat.html
+user.json
+message_feedback.json
+shared_conversations.json
+*.jsonl
+classifications.json
+timeline/records.json
+portraits.md
+semantic-index*.npz
+
+# Local secrets, stores and logs
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+.npmrc
+*.sqlite
+*.sqlite3
+*.sqlite*-wal
+*.sqlite*-shm
+*.db
+*.faiss
+*.log
+
+# Local development
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ipynb_checkpoints/
+node_modules/
+
+# Frontend artifacts and synthetic snapshots compiled by dearme.showcase
+/frontend/dist/
+/frontend/src/showcase.json
+
+# API credentials and editor backups even if copied out of private/
+openai.env*

@@ -1,0 +1,26 @@
+{
+  "name":"dear-me-archive",
+  "private":true,
+  "version":"0.1.0",
+  "type":"module",
+  "scripts":{
+    "data":"cd .. && python -m dearme.showcase",
+    "prebuild":"npm run data",
+    "predev":"npm run data",
+    "pretest":"npm run data",
+    "build":"tsc --noEmit && vite build && node portable.mjs",
+    "dev":"vite --host 127.0.0.1",
+    "test":"node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "dependencies":{
+    "lucide-react":"0.453.0",
+    "react":"18.3.1",
+    "react-dom":"18.3.1"
+  },
+  "devDependencies":{
+    "@types/react":"18.3.31",
+    "@types/react-dom":"18.3.7",
+    "typescript":"5.9.3",
+    "vite":"5.4.21"
+  }
+}

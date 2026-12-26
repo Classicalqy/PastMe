@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Dear Me · 对话时间轴 · __SOURCE__</title>
+<style>
+:root { --sheet:#fffcf5; --ink:#263d35; --soft:#60695e; --line:#d9d9c9; --accent:#2e6656; --seal:#ac4d2f; }
+* {box-sizing:border-box}
+body {margin:0; background:#efeee6; color:var(--ink); font:15px/1.6 system-ui,"PingFang SC",sans-serif}
+main {max-width:1040px; margin:3vw auto; padding:28px clamp(22px,5vw,72px) 32px; background:var(--sheet); box-shadow:0 8px 34px #343e3210}
+header,.brand,.intro,nav,.chart-head,.legend,footer {display:flex; align-items:center}
+header, .intro,.chart-head,footer {justify-content:space-between; gap:14px}
+header {border-bottom:1px solid var(--line); padding-bottom:18px}
+.brand {gap:10px;font:italic 30px Georgia,serif;letter-spacing:-1px}
+.label {font-size:13px; color:var(--seal);font-weight:600}
+.intro {margin:26px 0 20px}
+h1,h2,p,dl,dd {margin:0}
+h1 {font:600 clamp(30px,5vw,42px)/1.4 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.03em}
+p, footer, .legend, dt {color:var(--soft); font-size:14px}
+.intro p {margin-top:7px}
+.post {width:168px; flex:none; color:var(--seal); transform:rotate(-9deg)}
+nav {gap:8px;flex-wrap:wrap}
+button {font:inherit; color:inherit; cursor:pointer; background:none; border:none}
+nav button {padding:9px 22px; border:1px solid var(--line); border-radius:5px; font-size:15px;font-variant-numeric:tabular-nums}
+nav button:hover {border-color:var(--accent)}
+nav button[aria-pressed=true] {background:var(--ink);color:var(--sheet);font-weight:600;border-color:var(--ink)}
+dl {display:grid; grid-template-columns:repeat(4,1fr); gap:16px; padding:24px 0; margin-bottom:18px; border-bottom:1px solid var(--line)}
+dl div+div {border-left:1px solid var(--line); padding-left:clamp(16px,3vw,36px)}
+dd {font:38px/1.2 Georgia,serif; font-variant-numeric:tabular-nums; margin-top:4px}
+h2 {font-weight:600;font-size:17px}
+.legend {gap:16px; font-size:13px}
+.legend span {display:flex; align-items:center; gap:6px}
+.legend i {display:inline-block;width:12px;height:12px;background:var(--accent);border-radius:2px}
+.legend .later, .bar.later {background:repeating-linear-gradient(-45deg,#e2e1d7,#e2e1d7 3px,#f6f3ed 3px,#f6f3ed 5px)}
+#chart {position:relative;height:174px; margin:26px 0 0 38px; font:12px system-ui; color:var(--soft)}
+.gridline {position:absolute; width:100%;border-top:1px dashed var(--line)}
+.gridline span {position:absolute;right:calc(100% + 9px);transform:translateY(-50%)}
+#columns {position:absolute;inset:0;display:flex}
+#columns button {padding:0; flex:1; display:flex; align-items:flex-end;justify-content:center;min-width:0}
+#columns button:hover, #columns button:focus-visible {background:#e6eadd}
+.bar {width:72%;background:var(--accent);border-radius:2px 2px 0 0}
+.bar.zero {height:4px;width:4px;border-radius:50%;background:#a1aa9e}
+#axis {display:flex;margin:8px 0 14px 38px;color:var(--soft);font:12px system-ui}
+#axis span {text-align:center;min-width:0;flex:1}
+#detail {font-variant-numeric:tabular-nums; color:var(--ink);font-size:14px;min-height:24px}
+footer {margin-top:18px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+footer p {font-size:inherit}
+@media(max-width:1060px){main{margin:0 auto;box-shadow:none}}
+@media(max-width:660px){
+  .post {display:none}
+  .intro {margin:22px 0 18px}
+  .brand {font-size:25px;gap:6px}
+  .label {font-size:12px}
+  nav {display:grid;grid-template-columns:repeat(2,1fr)}
+  nav button {padding:10px 4px;font-size:14px}
+  dl {grid-template-columns:1fr 1fr;row-gap:18px}
+  dl div:nth-child(odd) {border:0;padding:0}
+  .chart-head {align-items:flex-start; flex-direction:column;gap:6px}
+  dd {font-size:32px}
+  #chart {margin-left:28px;height:150px}
+  #axis {margin-left:28px}
+  #detail {min-height:46px}
+}
+@media print {body{background:none}main{margin:0;box-shadow:none}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <svg aria-hidden="true" width="32" height="24" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+        <rect x="1" y="2" width="30" height="20" rx="2"/><path d="M2 3 16 14 30 3M2 21 12 11M30 21 20 11"/>
+      </svg>Dear Me
+    </div>
+    <span class="label">__SOURCE__</span>
+  </header>
+  <div class="intro">
+    <div><h1>对话时间轴</h1><p>选择一个月末，看看那时你在 ChatGPT 里留下了多少条消息。</p></div>
+    <svg class="post" aria-hidden="true" viewBox="0 0 185 108" fill="none" stroke="currentColor" stroke-width="1.4">
+      <path d="M4 34q17-10 35 0t35 0t35 0M4 43q17-10 35 0t35 0t35 0M4 52q17-10 35 0t35 0t35 0M4 61q17-10 35 0t35 0t35 0"/>
+      <circle cx="125" cy="54" r="51" fill="var(--sheet)"/><circle cx="125" cy="54" r="46"/>
+      <path d="M89 40h72M89 67h72"/>
+      <g text-anchor="middle" fill="currentColor" stroke="none" font-family="Georgia, serif">
+        <text x="125" y="31" font-size="11" letter-spacing="1.4">DEAR ME</text>
+        <text x="125" y="60" id="seal" font-size="19" font-weight="bold"></text>
+        <text x="125" y="83" font-size="10" letter-spacing="1">UTC + 8</text>
+      </g>
+    </svg>
+  </div>
+  <nav aria-label="选择截止月份"></nav>
+  <dl aria-live="polite">
+    <div><dt>累计用户消息</dt><dd id="total"></dd></div>
+    <div><dt>其中含文字</dt><dd id="text"></dd></div>
+    <div><dt>涉及对话</dt><dd id="chats"></dd></div>
+    <div><dt>有记录的月份</dt><dd id="active"></dd></div>
+  </dl>
+  <section aria-labelledby="chart-title">
+    <div class="chart-head">
+      <h2 id="chart-title">每月用户消息数</h2>
+      <div class="legend"><span><i></i>计入统计</span><span><i class="later"></i>截止月之后</span></div>
+    </div>
+    <div id="chart"><div id="columns"></div></div>
+    <div id="axis" aria-hidden="true"></div>
+    <p id="detail" aria-live="polite"></p>
+  </section>
+  <footer><p id="note"></p><span>按消息发送时间统计 · UTC+8</span></footer>
+</main>
+<script id="stats" type="application/json">__DATA__</script>
+<script>
+const $ = id => document.getElementById(id);
+const {months, cutoffs, totals, through, undated} = JSON.parse($('stats').textContent);
+const nav = document.querySelector('nav');
+const fmt = n => n.toLocaleString('zh-CN');
+const label = key => key.replace('-', '.');
+const values = new Map(months.map(row => [row[0], row]));
+const index = key => Number(key.slice(0,4))*12 + Number(key.slice(5)) - 1;
+const keyAt = n => String(Math.floor(n/12)).padStart(4,'0') + '-' + String(n%12+1).padStart(2,'0');
+const rows = [];
+if (months.length) {
+  for (let i=index(months[0][0]); i<=index(months[months.length-1][0]); i++) {
+    const key = keyAt(i);
+    rows.push(values.get(key) || [key,0,0,0]);
+  }
+}
+const peak = rows.reduce((p,row) => Math.max(p, row[1]), 0);
+const step = Math.max(1, Math.ceil(peak / 4));
+for (let i=0; i<=4; i++) {
+  const line = document.createElement('div');
+  line.className = 'gridline';
+  line.style.bottom = i*25+'%';
+  const value = document.createElement('span');
+  value.textContent = fmt(i*step);
+  line.append(value);
+  $('chart').prepend(line);
+}
+const buttons = cutoffs.map(key => {
+  const button = document.createElement('button');
+  button.textContent = label(key);
+  button.addEventListener('click', () => select(key));
+  nav.append(button);
+  return button;
+});
+let current;
+function describe(row) {
+  return label(row[0])+'　'+fmt(row[1])+' 条消息，其中 '+fmt(row[2])+' 条含文字'+(row[0]>current?' · 未计入':'');
+}
+const columns = rows.map(row => {
+  const b = document.createElement('button');
+  const bar = document.createElement('span');
+  if (row[1]) bar.style.height = (row[1]/step*25)+'%';
+  b.append(bar);
+  for (const event of ['mouseenter','focus','click']) {
+    b.addEventListener(event, () => $('detail').textContent = describe(row));
+  }
+  $('columns').append(b);
+  return b;
+});
+function axis() {
+  const max = Math.max(2, Math.floor($('axis').clientWidth / 60));
+  const ticks = Math.min(max,rows.length);
+  $('axis').replaceChildren();
+  for (let i=0; i<ticks; i++) {
+    const el = document.createElement('span');
+    const pos = Math.round(i*(rows.length-1)/Math.max(1,ticks-1));
+    el.textContent = label(rows[pos][0]);
+    if (ticks>1) {
+      el.style.textAlign = i===0 ? 'left' : i===ticks-1 ? 'right' : 'center';
+      el.style.flex = (i===0 || i===ticks-1) ? '.5' : '1';
+    }
+    $('axis').append(el);
+  }
+}
+function select(key) {
+  current = key;
+  $('seal').textContent = label(key);
+  buttons.forEach((b,i) => b.setAttribute('aria-pressed', String(cutoffs[i]===key)));
+  const included = months.filter(row => row[0]<=key);
+  const [count, text, chats] = totals[key];
+  $('total').textContent = fmt(count);
+  $('text').textContent = fmt(text);
+  $('chats').textContent = fmt(chats);
+  $('active').textContent = included.length;
+  columns.forEach((b,i) => {
+    const row = rows[i];
+    b.firstChild.className = 'bar'+(row[0]>key?' later':'')+(row[1]?'':' zero');
+    b.setAttribute('aria-label',describe(row));
+  });
+  $('detail').textContent = included.length
+    ? '已计入 '+label(included[0][0])+' 至 '+label(included[included.length-1][0])+' 的记录。选择柱形可查看当月明细。'
+    : '截至 '+label(key)+'，没有可按月统计的用户消息。';
+}
+$('note').textContent = through ? '数据已截到 '+label(through)+'，已排除时间不明的消息。'
+  : '已排除 '+fmt(undated)+' 条时间不明的用户消息。所有分支均计入。';
+select(through || cutoffs[cutoffs.length-1]);
+axis();
+window.addEventListener('resize',axis);
+</script>
+</body>
+</html>

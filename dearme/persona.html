@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Dear Me · 四季手记</title>
+<style>
+__PROFILE_STYLE__</style>
+</head>
+<body>
+<div id="page"><header><div class="brand">Dear Me<b>.</b></div><span class="tag">私人档案 · 仅在本机</span></header>
+<nav id="nav" aria-label="切换时间"></nav>
+<main id="main"></main><footer id="foot"></footer></div>
+<script id="data" type="application/json">__PROFILES__</script>
+<script>
+'use strict'
+const {profiles,thinking,speaking}=JSON.parse(document.getElementById('data').textContent)
+const $=id=>document.getElementById(id)
+const escapeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const num=n=>n.toLocaleString('zh-CN')
+const pct=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—'
+const month=p=>p.cutoff.replace('-','.')
+const note=p=>p.reading
+const prompt='我把模型跑通了，但还没想清楚它为什么有效。你会先问我什么？'
+const single=profiles.length===1
+const complete=profiles.every(note)
+const segment=(id,pairs,active)=>`<div class="seg">${pairs.map(([v,label])=>`<button data-group="${id}" data-value="${v}" aria-pressed="${active===v}">${label}</button>`).join('')}</div>`
+function origin(p){
+  const choices=note(p).blocks.flatMap(x=>x.quotes)
+  return choices.find(q=>q.ref===note(p).cover)||choices[0]
+}
+function overview(mode){
+  const imitation=mode==='voice'
+  $('front').innerHTML=`<div class="eyeline"><p class="caption">${imitation?prompt:complete?'从一条当时的发言，读到它背后的思路。':'按时间段查看你的提问和表达习惯。'}</p>
+    ${complete?segment('mode',[['original','真实发言'],['voice','同题拟写']],mode):''}</div>
+    <div class="cards">${profiles.map(p=>{
+      const read=note(p),quote=read?origin(p):null
+      const line=read?(imitation?read.imitation:quote.text):'共 '+num(p.stage.n)+' 条表达样本，覆盖 '+num(p.stage.chats)+' 个会话。'
+      return `<a class="card" href="#${p.cutoff}" data-season="${p.season}"><div class="art"><span class="folio">${month(p)}</span></div>
+       <div class="cardbody"><h3>${read?escapeText(read.headline):'截至 '+month(p)}</h3>
+       <p class="caption">${escapeText(line)}</p><p class="tiny">${read?(imitation?'AI 拟写 · 仅供比较':quote.day+' · '+(quote.partial?'原文节选':'本人原话')):'本地统计'}</p>
+       <div class="read">阅读画像 <span>↗</span></div></div></a>`
+    }).join('')}</div><p class="tiny">${imitation?'以上是 AI 根据各期风格写出的新问题，不是你的历史发言，也未调用线上 Agent。':'日期表示画像的截止月。每张卡片都可以打开，查看当期的样本和依据。'}</p>`
+}
+function block(x){
+ return `<div class="item ${x.chain?'chain':''}"><h3>${escapeText(x.title)}</h3><p>${escapeText(x.body)}</p>
+  <span class="badge">${x.chain?'同一会话 · 连续发言':'当期原话选读'}</span>
+  ${x.quotes.map(q=>`<div class="quote"><blockquote>${escapeText(q.text)}</blockquote><small>${q.day}　#${q.ref}${q.partial?' · 节选':''}</small></div>`).join('')}</div>`
+}
+function columns(read){
+ return `<div class="columns">${[['think','Thinking style','怎么想'],['speak','Speaking style','怎么说']].map(([k,en,title])=>`<section><div class="eyebrow">${en}</div><h2>${title}</h2><div class="paper">${read.blocks.filter(x=>x.kind===k).map(block).join('')}</div></section>`).join('')}</div>`
+}
+function topics(title,v){
+ if(!v.n)return ''
+ return `<div class="item"><h3>${title}</h3><p>${num(v.total)} 条可分析发言中，${num(v.n)} 条有明确主话题。</p>
+  ${v.items.map(x=>`<div class="fact">${escapeText(x.label)}　<small>${num(x.n)} 条 · ${num(x.chats)} 个会话</small></div>`).join('')}</div>`
+}
+function detail(p){
+ const r=note(p)
+ const start=p.first||'无当期样本'
+ const mast=`<section class="hero"><div class="art"></div><div class="eyebrow">${month(p)}　/　Dear Me</div>
+  <h1>${r?escapeText(r.headline):month(p)+' 的我'}</h1>
+  <p class="lede">${r?escapeText(r.intro):'本地计算的表达指标，未附加个人解读。'}</p>
+  <div class="minor">当期首条 ${start}　·　最近记录 ${p.last||'—'}<br>当期 ${num(p.period.n)} 条文字　/　${num(p.stage.n)} 条表达样本　/　${p.stage.chats} 个入样会话</div></section>`
+ const side=topics('当期常见话题',p.topics)+topics('截止月末往前 90 天',p.latest)
+ return `<div data-season="${p.season}">${mast}
+   ${r?columns(r)+`<aside class="try"><div class="eyebrow">同题拟写 · AI 创作</div><p>${prompt}</p><div class="caption">${escapeText(r.imitation)}</div></aside>`:''}
+   ${r||side?`<div class="columns">
+    <section><div class="eyebrow">Personal memory</div><h2>当时的线索</h2><div class="paper context">
+    ${r?`<p>${escapeText(r.interests)}</p><h3>个人自述节选 · 意译</h3>
+      ${r.facts.map(f=>`<div class="fact"><small>${f.day}　#${f.ref}　${escapeText(f.theme)}</small><br>${escapeText(f.body)}</div>`).join('')}`:''}
+     <p>截至这个月，筛选后累计有 ${p.total.A} 条可独立支持当时情况的自述，另有 ${p.total.B} 条只提供情境。</p>
+     ${r?`<div class="caution">${escapeText(r.caution)}</div>`:''}</div></section>
+    <section><div class="eyebrow">Interests &amp; goals</div><h2>在忙什么</h2><div class="paper">${side||'没有已标注的话题。'}</div></section></div>`:''}
+   <div id="figures"></div></div>`
+}
+function signal(values){
+ const a=values[0],b=values.at(-1)
+ if(!a.n||!b.n)return ''
+ const cell=(v,k)=>'<b>'+pct(v.hits[k].n,v.n)+'</b>（'+v.hits[k].n+' / '+num(v.n)+'）'
+ return '<div class="signal">首尾两期对照，开头写「如何」的比例从 '+cell(a,'how_open')+' 到 '+cell(b,'how_open')+'。以「我觉得／我感觉／感觉」起笔的比例从 '+cell(a,'stance')+' 到 '+cell(b,'stance')+'。这反映措辞习惯，也会受当期任务影响。</div>'
+}
+function metrics(list,mode){
+ const compare=list.length>1, p=list[0]
+ const choices=compare?[['stage','各期样本'],['short','限 80 字符'],['tech','只看技术话题']]:[['stage','当期'],['recent','近 90 天'],['cumulative','截至当时']]
+ const values=list.map(x=>x[mode]||x.checks[mode])
+ const v=values[0]
+ const tr=(label,fn)=>`<tr><th scope="row">${label}</th>${values.map((obj,n)=>`<td data-season="${list[n].season}">${fn(obj)}</td>`).join('')}</tr>`
+ const stripe=(x,k)=>{
+   if(!x.n) return '—'
+   const h=x.hits[k]
+   return `${pct(h.n,x.n)} <small>${num(h.n)} 条</small><span class="bar"><i style="width:${pct(h.n,x.n)}"></i></span>`
+ }
+ const general=tr('表达样本',x=>num(x.n))+tr('覆盖会话',x=>num(x.chats))+tr('长度中位数',x=>x.length??'—')+tr('连续发言中的后句',x=>num(x.follow))
+ const names={stage:'各截止月之间的新增发言，首期从最早记录开始。',tech:'仅保留此前已标为数学、物理、编程、系统环境或机器学习的表达样本。',short:'限制在 80 个字符以内，复核较长消息的影响。',recent:'从 '+p.recent_start+' 到截止月末，可用数据截至 '+(p.last||'当时')+'。',cumulative:'从最早记录到这个月末，累计 '+num(p.total.n)+' 条用户文字。'}
+ const groups=[['表达方式',speaking],['思考线索',thinking]]
+ const rows=groups.map(([label,rules])=>`<tr class="group"><th colspan="${compare?list.length+1:4}">${label}</th></tr>`+
+    Object.entries(rules).map(([key,[label]])=>compare?tr(label,x=>stripe(x,key)):
+     `<tr><th>${label}</th><td>${stripe(v,key)}</td><td>${v.hits[key].chats}</td><td>${v.hits[key].follow}</td></tr>`).join('')).join('')
+ $('figures').innerHTML=`<section class="section"><div class="eyebrow">Style in numbers</div>
+  <div class="row"><h2>${compare?'四期对照':'核对这份画像'}</h2>${segment('scope',choices,mode)}</div>
+  <p class="note">${names[mode]}百分比以本列全部表达样本为分母，一条发言可以命中多项。${compare?'':'「其中为后句」指同一会话 24 小时内连续入样的后一条用户发言。'}</p>
+  ${compare?signal(values):''}
+  <div class="stats"><table><thead><tr><th scope="col">观察项</th>${compare?list.map(x=>`<th>${month(x)}</th>`).join(''):'<th>命中比例</th><th>会话数</th><th>其中为后句</th>'}</tr></thead>
+   <tbody>${compare?general:`<tr class="group"><th colspan="4">${num(v.n)} 条样本 · ${num(v.chats)} 个会话 · 中位 ${v.length??'—'} 字符 · ${num(v.follow)} 条后句</th></tr>`}${rows}</tbody></table></div>
+  <details><summary>展开计数规则与解释边界</summary>
+    <p>下列词形只提供可核对的线索。例如「怎么理解」也会命中「怎么」，未命中不能说明没有这一类思考。长度包含空格、英文和标点。每条命中只算一次。</p>
+    <ol>${Object.values({...speaking,...thinking}).map(([label,rule])=>`<li>${label}　<code>${escapeText(rule)}</code></li>`).join('')}</ol>
+  </details></section>`
+}
+let active=[]
+function paint(){
+ const current=profiles.find(x=>x.cutoff===location.hash.slice(1))||(single?profiles[0]:null)
+ active=current?[current]:profiles
+ $('nav').innerHTML=single?`<span class="minor">截至 ${month(current)} 的独立画像</span>`:
+  `<div class="navlinks">${[['all','四期对照'],...profiles.map(x=>[x.cutoff,month(x)])].map(([k,label])=>`<a href="#${k}" ${(current?.cutoff||'all')===k?'aria-current="page"':''}>${label}</a>`).join('')}</div><span class="minor">真实聊天记录 · UTC+8</span>`
+ $('main').innerHTML=current?detail(current):`<div class="intro"><div class="eyebrow">A conversation across time</div>
+ <h1>那时的我，会怎么问？</h1><p class="minor">${profiles.find(x=>x.first)?.first||'—'}　—　${profiles.at(-1).last||'—'}　·　${num(profiles.at(-1).total.n)} 条有效文字　·　${num(profiles.at(-1).cumulative.n)} 条表达样本</p></div>
+ <div id="front"></div><div id="figures"></div>`
+ if(!current)overview('original')
+ metrics(active,'stage')
+ $('foot').innerHTML=`<p>本地私人文件。按北京时间、导出时的主分支和消息编号筛选用户文字，排除助手回复。只统计 2 至 160 字符、至少含两个汉字的短消息，尽量排除代码、粘贴材料、翻译与敏感内容。筛选可能漏掉本人表达，也可能混入少量转述。</p>
+ <p>${complete?'AI 根据统计和选读内容写出解读，未经过本人确认。# 为本地行号，顺序由消息时间及对话相邻关系确定。连续发言省略了助手回复。话题沿用此前的脱敏分类，个人自述沿用已复核的 A 级标注，另做敏感筛选。':''}这些观察反映当时使用 ChatGPT 的习惯，无法单凭它们推断长期性格。风景为装饰插画。请勿公开本文件。</p>`
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-group]')
+ if(!b)return
+ if(b.dataset.group==='mode')overview(b.dataset.value)
+ else metrics(active,b.dataset.value)
+ document.querySelector(`[data-group="${b.dataset.group}"][aria-pressed="true"]`)?.focus({preventScroll:true})
+})
+window.addEventListener('hashchange',()=>{paint();window.scrollTo(0,0)})
+paint()
+</script>
+</body>
+</html>

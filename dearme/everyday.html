@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Dear Me · 有空的时候</title>
+<style>
+__PROFILE_STYLE__
+.intro{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+#main{min-height:50vh}
+.cardbody .caption{line-height:1.8}
+.cardbody{padding:17px;gap:10px}
+.card .art{height:116px}
+.paper.item{margin:0;border:1px solid var(--line);padding:20px 24px}
+.paper.item h3{font-size:21px;margin:10px 0}
+.paper.item p{font-size:15px}
+.eyebrow{letter-spacing:1.5px}
+#tabs{margin:0 0 15px}
+#cards .caption{font-size:17px}
+.card .folio{background:var(--sheet)}
+.pair{columns:2;column-gap:18px;margin:24px 0 6px}
+.pair .item{break-inside:avoid;margin:0 0 18px;display:inline-block;width:100%}
+.quote small{font-size:11px}
+.quote blockquote{font-size:16px;white-space:pre-wrap}
+.quote{margin:12px 0 0}
+.stacked{margin:8px 0 0;padding:0 0 0 14px;border-left:2px solid var(--tone)}
+.stacked small{color:var(--tone)}
+.scene-label{display:flex;align-items:center;gap:8px}
+.dots{font:12px Georgia;letter-spacing:1px;color:var(--tone)}
+.voicebox{background:var(--wash);border-radius:12px;padding:22px 26px}
+.voicebox h3{font-size:20px;color:var(--tone)}
+.voicebox .caption{margin:5px 0 3px;font-size:19px}
+.voicebox .item+.item{margin-top:16px;padding-top:16px;border-color:#67524629}
+.voicebox .minor{color:#625448}
+.trail{display:grid;grid-template-columns:120px 1fr auto;gap:14px;align-items:baseline;border-top:1px solid var(--line);padding:14px 0}
+.trail:hover .caption{color:var(--tone)}
+.trail .caption{font-size:16px}
+.trail .minor{color:var(--tone)}
+#thread{margin-top:16px}
+nav .navlinks a{font-variant-numeric:tabular-nums}
+.badge{font-weight:500}
+figcaption{font-size:12px;color:var(--soft)}
+aside{margin-top:15px}
+.material{font-size:13px;color:var(--soft);margin-top:18px;line-height:1.9}
+.section .seg{margin-top:12px}
+.meta{letter-spacing:1px;font-size:12px;color:var(--soft)}
+td,th{font-size:13px}
+#dataNote{margin-top:10px}
+@media (max-width:850px){
+ .intro{align-items:start;flex-direction:column;gap:0}.pair{columns:1}
+ .trail{grid-template-columns:106px 1fr;gap:6px}.trail .tiny{display:none}
+ .hero h1{max-width:64%}
+}
+@media(max-width:690px){
+ .hero h1{max-width:100%}.cardbody{padding:12px}#cards .caption{font-size:14px}
+ .card .art{height:76px}
+ .seg button{padding:6px 7px}.paper.item,.voicebox{padding:16px}
+ .trail{grid-template-columns:1fr}.trail .caption{font-size:15px}.hero .minor{margin-top:10px}
+}
+@media print{.pair{columns:1}.card,.paper.item{break-inside:avoid}.seg{display:none}}
+</style>
+</head>
+<body>
+<div id="page">
+<header><div class="brand">Dear Me<b>.</b></div><span class="tag">生活手记 · 仅在本机</span></header>
+<nav id="nav" aria-label="选择时期"></nav>
+<main id="main"></main>
+<footer>私人阅读版　·　含个人原文，请勿公开。所有插图均为装饰。<br>
+记录按北京时间及导出时的当前分支截取，已剔除助手回答。时期间的新增发言各自独立。选读不代表话题频率，材料中的自述有待本人核对。<br>
+AI 根据本机统计和选读片段撰写解读。拟写只用于对照语气，不能作为记忆证据。</footer>
+</div>
+<script type="application/json" id="data">__PROFILES__</script>
+<script>
+'use strict'
+const {profiles,cues}=JSON.parse(document.getElementById('data').textContent)
+const $=id=>document.getElementById(id)
+const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const date=p=>p.cutoff.replace('-','.')
+const percent=(a,n)=>n?(a*100/n).toFixed(1)+'%':'—'
+const reviewed=profiles.every(p=>p.reading)
+const one=profiles.length===1
+const label=q=>q.partial?'原文节选':'本人原话'
+const attribution=q=>esc(q.day)+'　#'+q.ref+' · '+label(q)
+const sourceRefs=a=>'参考 '+a.refs.map(id=>'#'+id).join('、')
+const trails=[...new Set(profiles.flatMap(p=>p.reading?.trails.map(t=>t.label)||[]))]
+let question=-1, trail=0
+const choices=(name,options,selected)=>`<div class="seg">${options.map(([i,v])=>`<button type="button" data-choice="${name}" data-index="${i}" aria-pressed="${i===selected}">${esc(v)}</button>`).join('')}</div>`
+function cards(){
+ const answers=profiles[0].reading.answers
+ const options=[[-1,'当时原话'],...answers.map((a,i)=>[i,a.label])]
+ $('tabs').innerHTML=choices('question',options,question)
+ $('cards').innerHTML=`<div class="caption">${question===-1?'每个时期，先从一句原话读起。':esc(answers[question].question)}</div>
+ <div class="cards">${profiles.map(p=>{
+    const r=p.reading, q=r.cover, a=r.answers[question]
+    return `<a class="card" data-season="${p.season}" href="#${p.cutoff}"><div class="art"><span class="folio">${date(p)}</span></div>
+      <div class="cardbody"><h3>${esc(r.headline)}</h3><div class="caption">${esc(a?a.text:q.text)}</div>
+      <div class="tiny">${a?'AI 拟写 · '+sourceRefs(a):attribution(q)}</div><div class="read">读这一期 <span>↗</span></div></div></a>`
+ }).join('')}</div>
+ <p class="tiny">${question===-1?'点选上方四道生活题，看看各期的拟写回应。':'卡片上的编号指向措辞或题材的参考。四份回答均为 AI 创作。'}${question===3?' 安慰朋友的说法尤其缺乏直接证据，仅尝试口吻。':''}</p>`
+}
+function thread(){
+ if(!trails.length)return
+ $('trailTabs').innerHTML=choices('trail',trails.map((v,i)=>[i,v]),trail)
+ $('thread').innerHTML=profiles.map(p=>{
+   const t=p.reading.trails.find(x=>x.label===trails[trail]),q=t?.quote
+   return `<a class="trail" href="#${p.cutoff}" data-season="${p.season}"><div class="minor">${q?q.day:date(p)}</div>
+    <div class="caption">${q?esc(q.text):'<small>这一期没有选入相关原话</small>'}</div>
+    <span class="tiny">${q?label(q)+' · #'+q.ref:'查看本期'} ↗</span></a>`
+ }).join('')
+}
+function observations(rows){
+ return `<section class="section"><div class="eyebrow">Between the lines</div>
+ <h2>🤔 放在什么地方？</h2>
+ <p class="note">这里按发言条数统计，包含学业话题。一个表情能改变语气，单靠它无法判断情绪。</p>
+ <div class="stats"><table><thead><tr><th>时期</th><th>短消息</th><th>含 🤔</th><th>其中在句尾</th><th>涉及会话</th></tr></thead><tbody>
+ ${rows.map(p=>{
+    const h=p.stage.marks['🤔']||{n:0,tail:0,chats:0}
+    return `<tr data-season="${p.season}"><th>${date(p)}</th><td>${p.stage.n}</td>
+    <td>${h.n} <small>${percent(h.n,p.stage.n)}</small><span class="bar"><i style="width:${percent(h.n,p.stage.n)}"></i></span></td>
+    <td>${h.tail}</td><td>${h.chats}</td></tr>`
+ }).join('')}</tbody></table></div>
+ <details><summary>各期表情、生活线索和筛选方法</summary>
+ <p>表情使用与上一版相同的短消息样本，统计 2 至 160 字符、至少两个汉字的发言，过滤明显的代码、翻译和长材料。以下列出预选表情中至少出现过一次的项。</p>
+ ${rows.map(p=>`<p>${date(p)}　${Object.entries(p.stage.marks).map(([m,h])=>esc(m)+' × '+h.n).join('　')||'未发现指定表情'}</p>`).join('')}
+ <p>为找回藏在其他主题里的生活片段，另对至多 240 字符的候选消息检索关键词。不同词组允许重复命中。候选可能出自作业或他人的话，不能用来判定偏好。</p>
+ <div class="stats"><table><thead><tr><th>时期</th>${Object.keys(cues).map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>
+ ${rows.map(p=>`<tr><th>${date(p)}</th>${Object.values(p.candidates.hits).map(n=>`<td>${n}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+ <p>各期候选总数依次为 ${rows.map(p=>p.candidates.n).join('、')}。以下是命中规则。</p>
+ ${Object.entries(cues).map(([k,v])=>`<p>${esc(k)}　${esc(v)}</p>`).join('')}
+ <p>连续发言只连接同一会话、同一阶段、相隔不超过 24 小时的相邻用户消息。# 为本地复查行号，时序以对话顺序为准。</p>
+ </details></section>`
+}
+function scene(b,i){
+ const parts=[]
+ for (const q of b.quotes){
+    const tail=parts[parts.length-1]
+    if(b.chain&&tail&&tail[0].text===q.text&&tail[0].day===q.day)tail.push(q)
+    else parts.push([q])
+ }
+ return `<article class="item paper ${b.chain?'chain':''}">
+   <div class="scene-label"><span class="dots">0${i+1}</span><span class="badge">${esc(b.label)}</span></div>
+   <h3>${esc(b.title)}</h3><p>${esc(b.body)}</p>
+   <span class="tiny">${b.chain?'同一会话 · 连续发言':'原话选读'}</span>
+   ${parts.map(part=>{
+     const q=part[0], repeat=part.length>1
+     return `<div class="quote"><blockquote>${esc(q.text)}${repeat?'　<small>连续 '+part.length+' 次</small>':''}</blockquote>
+      <small>${repeat?q.day+'　'+part.map(x=>'#'+x.ref).join('、')+' · 原话':attribution(q)}</small></div>`
+   }).join('')}</article>`
+}
+function detail(p){
+ const r=p.reading
+ return `<div data-season="${p.season}">
+ <section class="hero"><div class="art"></div><div class="eyebrow">${date(p)}　/　After hours</div>
+ <h1>${esc(r.headline)}</h1><p class="lede">${esc(r.intro)}</p>
+ <div class="minor">${p.first} — ${p.last}　·　选自 ${r.chats} 个会话的 ${r.count} 条发言</div></section>
+ <div class="pair">${r.scenes.map(scene).join('')}</div>
+ <p class="note"><b>读到这里，先留一点空白。</b> ${esc(r.limit)}</p>
+ <section class="section"><div class="eyebrow">Imagined replies</div>
+ <h2>换我来问你</h2><p class="note">以下四句均由 AI 拟写。编号指向措辞或题材上的参考，不能证明过去的你真的会这样回答。</p>
+ <div class="voicebox">${r.answers.map(a=>`<div class="item"><div class="minor">${esc(a.question)}</div>
+ <div class="caption">${esc(a.text)}</div><small>AI 拟写 · ${sourceRefs(a)}</small></div>`).join('')}</div>
+ <p class="tiny">最后一题缺少真实的安慰场景，仅尝试说话的口吻。</p></section>
+ ${observations([p])}</div>`
+}
+function paint(){
+ const current=profiles.find(p=>p.cutoff===location.hash.slice(1))||(one?profiles[0]:null)
+ const links=[['all','四期对照'],...profiles.map(p=>[p.cutoff,date(p)])]
+ $('nav').innerHTML=one?`<span class="minor">${date(current)} 的独立画像</span>`:`<div class="navlinks">${links.map(([d,v])=>`<a href="#${d}" ${d===(current?.cutoff||'all')?'aria-current="page"':''}>${v}</a>`).join('')}</div><span class="minor">说过的话 · 没说过的想象</span>`
+ if(!reviewed){
+    $('main').innerHTML=`<h1>日常表达观察</h1><p class="note">本次只生成本机统计，没有载入个人解读和原话。</p>${observations(current?[current]:profiles)}`
+ }else if(current){
+    $('main').innerHTML=detail(current)+(one?'':'<p class="caution"><a href="#all">← 回到四期对照</a></p>')
+ }else{
+    $('main').innerHTML=`<div class="intro"><div><div class="eyebrow">A conversation across time　/　02</div><h1>有空的时候</h1></div>
+     <p class="minor">${profiles[0].first} — ${profiles.at(-1).last}　·　${profiles.reduce((v,p)=>v+p.reading.count,0)} 条原话与节选</p></div>
+     <div id="tabs"></div><div id="cards" aria-live="polite"></div>
+     ${trails.length?'<section class="section"><div class="eyebrow">Through the years</div><h2>沿着同一个兴趣读</h2><div id="trailTabs"></div><div id="thread" aria-live="polite"></div><p class="tiny">这里只列选入的片段。某一期的空白不代表那时失去了兴趣。</p></section>':''}
+     ${observations(profiles)}`
+    cards()
+    thread()
+ }
+}
+document.addEventListener('click',event=>{
+ const b=event.target.closest('button[data-choice]')
+ if(!b)return
+ const key=b.dataset.choice
+ if(key==='question'){question=Number(b.dataset.index);cards()}
+ else{trail=Number(b.dataset.index);thread()}
+ document.querySelector(`button[data-choice="${key}"][aria-pressed="true"]`)?.focus({preventScroll:true})
+})
+window.addEventListener('hashchange',()=>{paint();window.scrollTo(0,0)})
+paint()
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "synthetic": true,
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "results": [
+    {
+      "date": "2025-12",
+      "question": "你为什么撤掉那张图？",
+      "follow_up": false,
+      "kind": "model",
+      "body": "我决定先撤下来，重做时间顺序的对照。虽然浪费了两周，但这样心里踏实多了。",
+      "sources": [
+        "2025-12-12"
+      ],
+      "seconds": 2.86
+    },
+    {
+      "date": "2025-12",
+      "question": "后来为这件事花了多久？你后悔吗？",
+      "follow_up": true,
+      "kind": "model",
+      "body": "花了两周。后不后悔我拿不准，只记得当时心里踏实多了。",
+      "sources": [
+        "2025-12-12"
+      ],
+      "seconds": 3.652
+    }
+  ]
+}

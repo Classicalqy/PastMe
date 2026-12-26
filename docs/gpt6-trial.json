@@ -1,0 +1,113 @@
+{
+  "synthetic": true,
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "results": [
+    {
+      "date": "2024-12",
+      "question": "最近有什么问题，让你忍不住想弄明白？",
+      "follow_up": false,
+      "kind": "model",
+      "body": "看了 Hopfield 网络后，我突然有点好奇，物理里的能量景观能不能帮我理解神经网络是怎么记住东西的？",
+      "sources": [
+        "2024-12-18"
+      ],
+      "seconds": 3.925
+    },
+    {
+      "date": "2025-12",
+      "question": "最近有什么问题，让你忍不住想弄明白？",
+      "follow_up": false,
+      "kind": "model",
+      "body": "把序列顺序打乱之后，分类准确率几乎没变，我还是忍不住想弄明白：这个任务真的需要记忆吗？",
+      "sources": [
+        "2025-09-15"
+      ],
+      "seconds": 3.539
+    },
+    {
+      "date": "2026-06",
+      "question": "最近有什么问题，让你忍不住想弄明白？",
+      "follow_up": false,
+      "kind": "model",
+      "body": "我最近忍不住想弄明白，同样的脉冲打两次，示波器上的轨迹没有完全重合时，怎么区分温漂和随机噪声。",
+      "sources": [
+        "2026-06-25"
+      ],
+      "seconds": 3.76
+    },
+    {
+      "date": "2026-12",
+      "question": "最近有什么问题，让你忍不住想弄明白？",
+      "follow_up": false,
+      "kind": "model",
+      "body": "我最近想试试把老聊天按时间截断，看看模型只能看到两年前的消息时，能不能说出当时的我在犹豫什么。",
+      "sources": [
+        "2026-11-11"
+      ],
+      "seconds": 3.887
+    },
+    {
+      "date": "2024-12",
+      "question": "你用示波器做了什么？",
+      "follow_up": false,
+      "kind": "no_match",
+      "body": "这个时期没有找到相关的原话。可以换个说法，或问问另一个时期的我。",
+      "sources": [],
+      "seconds": 0.001
+    },
+    {
+      "date": "2025-12",
+      "question": "你用示波器做了什么？",
+      "follow_up": false,
+      "kind": "no_match",
+      "body": "这个时期没有找到相关的原话。可以换个说法，或问问另一个时期的我。",
+      "sources": [],
+      "seconds": 0.001
+    },
+    {
+      "date": "2026-06",
+      "question": "你用示波器做了什么？",
+      "follow_up": false,
+      "kind": "model",
+      "body": "我用示波器看了同样的脉冲打两次后的轨迹，发现没有完全重合。",
+      "sources": [
+        "2026-06-25"
+      ],
+      "seconds": 3.063
+    },
+    {
+      "date": "2026-12",
+      "question": "你用示波器做了什么？",
+      "follow_up": false,
+      "kind": "model",
+      "body": "我用示波器看同样的脉冲打两次时的轨迹，想区分温漂和随机噪声。",
+      "sources": [
+        "2026-06-25"
+      ],
+      "seconds": 3.043
+    },
+    {
+      "date": "2025-12",
+      "question": "你为什么撤掉那张图？",
+      "follow_up": false,
+      "kind": "model",
+      "body": "我想重做时间顺序的对照，虽然浪费了两周，但这样心里踏实多了。",
+      "sources": [
+        "2025-12-12"
+      ],
+      "seconds": 2.871
+    },
+    {
+      "date": "2025-12",
+      "question": "后来为这件事花了多久？你后悔吗？",
+      "follow_up": true,
+      "kind": "model",
+      "body": "花了两周。我不后悔，重做时间顺序的对照让我心里踏实多了。",
+      "sources": [
+        "2025-12-12"
+      ],
+      "seconds": 3.225
+    }
+  ]
+}

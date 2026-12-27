@@ -1,5 +1,6 @@
 """OpenAI Chat Completions with a strict schema for the reply and local citations."""
 
+import json
 from pathlib import Path
 from . import cloud
 
@@ -33,6 +34,18 @@ def completion(model, messages, *, max_tokens=512):
     )
     return structured(model, [{"role":"developer", "content":instructions}, *messages[1:]],
                       response_format=REPLY_FORMAT, max_tokens=max_tokens)
+
+
+def personal_completion(model, messages):
+    """Keep the fictional exhibit's response contract separate from private chat."""
+    from . import grounding
+    if "原话" not in json.loads(messages[1]["content"]):
+        # No slots for citations when replying to news, laughter or a new scenario.
+        response_format = {"type":"json_schema","json_schema":{"name":"personal_dialogue","strict":True,
+            "schema":{"type":"object","properties":{"body":{"type":"string"}},
+                      "required":["body"],"additionalProperties":False}}}
+        return structured(model,messages,response_format=response_format,max_tokens=512)
+    return structured(model, messages, response_format=grounding.FORMAT, max_tokens=1600)
 
 
 def structured(model, messages, *, response_format, max_tokens):

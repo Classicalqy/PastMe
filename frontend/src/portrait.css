@@ -16,6 +16,14 @@
 .dp-summary section summary { color:var(--soft); font-size:12px }
 .dp-summary blockquote { margin-top:6px; padding:8px 12px; background:var(--sheet); border-left:2px solid #d9baa1; color:var(--ink); font-size:13px; line-height:1.7 }
 .dp-summary time,.dp-edit time { display:block; color:var(--soft); font-size:12px }
+.dp-connections small { display:block; color:var(--soft); font-size:12px; margin-bottom:5px }
+.dp-connections summary strong { font-size:14px; color:var(--rust); font-weight:500 }
+.dp-connections ol { list-style:none; margin:8px 0 6px 6px; padding:0 }
+.dp-connections li { position:relative; padding:0 0 14px 16px; border-left:1px solid #dac8ae }
+.dp-connections li:last-child { border-color:transparent; padding-bottom:6px }
+.dp-connections li::before { position:absolute; left:-4px; top:7px; content:''; width:7px; height:7px; background:var(--rust); border-radius:50% }
+.dp-connections li time { display:inline-block }
+.dp-connections li span { margin-left:10px; color:var(--rust); font-size:12px }
 .dp-auto,.dp-list label { display:flex; align-items:flex-start; gap:9px; cursor:pointer; text-align:left; color:var(--ink); font-size:13px; line-height:1.7 }
 .dp-auto,.dp-edit { border-top:1px solid var(--line); padding-top:11px; margin-top:9px }
 .dp-auto small { display:block; font-size:12px; margin:2px 0 0 }

@@ -20,11 +20,22 @@ const questions = [
 ]
 const labels = ['那时的科研兴趣','最近的我','当时在学什么','十秒的声音明信片','朋友的蛋糕','深夜书店的店规']
 
-function RecordText({record}:{record:Quote}) {
+function RecordText({record,number}:{record:Quote,number?:number}) {
   return <span className="tc-quote">
-    <time>{record.date}　{record.at}{record.partial?' · 节选':''}</time>
+    <time>{number && '依据 '+number+'　'}{record.date}　{record.at}{record.partial?' · 节选':''}</time>
     {record.text}{record.partial?'…':''}
   </span>
+}
+
+function Citations({reply}:{reply:Letter}) {
+  return <details>
+    <summary>查看 {reply.sources.length} 条引用原话</summary>
+    {reply.statements && <div className="tc-statements">
+      {reply.statements.map((s,i)=><p key={i}><span>{s.kind}</span>{s.text}
+        {s.refs.length>0 && <small>　依据 {s.refs.map(j=>j+1).join('、')}</small>}</p>)}
+    </div>}
+    {reply.sources.map((record,j)=><RecordText key={j} record={record} number={reply.statements?j+1:undefined}/>)}
+  </details>
 }
 
 function SearchSteps({search}:{search:Exploration}) {
@@ -343,9 +354,7 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
             <div className="row tc-byline"><Feather size={15}/>{date} 的我 · {reply.dialogueOnly?'回应来信':reply.excerptsOnly?'原话摘录':reply.sources.length?'结合记忆':'情境拟写'}</div>
             {reply.excerptsOnly ? reply.sources.map((record,j)=><RecordText key={j} record={record}/>) :
               <p className="tc-body">{reply.body}</p>}
-            {!reply.excerptsOnly && !!reply.sources.length && <details><summary>查看 {reply.sources.length} 条引用原话</summary>
-              {reply.sources.map((record,j)=><RecordText key={j} record={record}/>)}
-            </details>}
+            {!reply.excerptsOnly && !!reply.sources.length && <Citations reply={reply}/>}
             {reply.profile && <Portrait items={reply.profile}/>}
             {reply.exploration && <SearchSteps search={reply.exploration}/>}
             {reply.evidence && <details><summary>本轮发给模型的 {reply.evidence.length} 条原话</summary>

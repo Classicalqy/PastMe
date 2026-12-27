@@ -37,6 +37,10 @@
 .tc-byline { color:var(--rust); font-size:12px; margin:18px 0 7px }
 .tc-question { width:fit-content; max-width:89%; margin-left:auto; background:#f3ebde; border-radius:14px 4px 14px 14px; padding:10px 16px; white-space:pre-wrap }
 .tc-body { white-space:pre-wrap; font:500 19px/1.85 var(--serif); margin-bottom:9px }
+.tc-statements { margin-block:6px 10px; font-size:14px; line-height:1.7 }
+.tc-statements p+p { margin-top:6px }
+.tc-statements span,.tc-statements small { font-size:12px; color:var(--rust) }
+.tc-statements span { display:inline-block; padding-inline:6px; margin-right:7px; background:#f4e9da; border-radius:4px }
 .tc-verify { margin-top:6px }
 .tc-search>div,.tc-portrait>div { background:#f9f3e9; padding:10px 14px; border-radius:9px; margin:6px 0; overflow-wrap:anywhere; line-height:1.7 }
 .tc-search>div p { font-size:13px; color:var(--ink); margin-top:4px }

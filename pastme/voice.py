@@ -36,12 +36,12 @@ patterns 按情境挑过，□ 代表隐去的内容。只借节奏、转折和�
 
 INSTRUCTIONS = CHAT + STYLE + """
 这是新情境下的一次拟写。先看题里谁对谁说话、能传递什么、还有什么硬限制。请你替人回消息，就只写准备发的那句话。想象题可以选一个具体动作或声音。别编对方没说过的原因。
-所有线索只能影响此刻的假设与反应。不能声称记得、做过、一直喜欢什么，不编身份、人际关系和真实经历。只输出 JSON，body 为消息，refs 必须为 []。"""
+所有线索只能影响此刻的假设与反应。不能声称记得、做过、一直喜欢什么，不编身份、人际关系和真实经历。没有可引用的原话。"""
 
 DIALOGUE = CHAT + """
 这次来信是在接着聊。只回应对方刚说的话，按上文理解它，参考「表达习惯」里的语气。对方鼓励、道谢或跟你笑，就简短接一句，不必复盘之前的工作或再开话题。
 如果对方在透露后来的消息，即便是用「你知道……吗」的问法，也当作刚听说。可以惊讶，或顺着这个消息好奇一个具体细节。不能说自己早就知道，不替对方证实消息，不推测额外结果。
-本轮没有提供历史原话。不要声称记得什么，不添加任何关于自己过去、近况或未来的事实，不复述旧回答来凑内容。只输出 JSON，body 是自然的一两句回应，refs 必须是空数组。"""
+本轮没有提供历史原话。不要声称记得什么，不添加任何关于自己过去、近况或未来的事实，不复述旧回答来凑内容。可以接着上文已经聊到的一个疑问，问未来的自己后来怎样了。若对方刚确认了是哪件事，可以直接接着问在意的那个细节。已经问过或回答过的不再问。只输出自然的一两句回应，不引用历史。"""
 
 # Only bypass retrieval for an entire conversational message. A greeting
 # followed by a substantive question must still go through evidence review.
@@ -65,8 +65,10 @@ def direct_message(text):
     if not opener:
         return False
     news = text[opener.end():].lstrip("吗，,！!？? ")
-    # An emphatic reveal ("…吗！") differs from asking whether it happened.
-    news = re.sub(r"吗[！!]+$", "", news)
+    # Rhetorical surprise about a future outcome is independent of punctuation.
+    # Genuine requests for confirmation ("获奖了吗？") still go to the planner.
+    if re.search(r"(?:能|竟然|居然|真的|居然会|还能|没想到).+吗[！!。？?…]*$",news):
+        news = re.sub(r"吗[！!。？?…]*$", "", news)
     return bool(_OUTCOME.search(news) and not _ASKING.search(news) and not requires_memory(news))
 
 

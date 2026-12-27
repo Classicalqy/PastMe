@@ -10,6 +10,32 @@ const records = [
 ]
 const response = value=>({ok:true,json:async()=>value})
 
+test('dated episodes and decision exceptions respect chronology and selection',async()=>{
+  const episode={topic:'画展笔记',steps:[{ref:0,stage:'记录'},{ref:1,stage:'疑问'}],open:1}
+  const decision={dimension:'决策方式',when:'观展时',criterion:'会记笔记',refs:[0,1],counter:[]}
+  const view={kind:'portrait',id:'complete',generated:true,days:1,total:2,records,use:[0,1],
+    groups:['兴趣与日常','兴趣与日常'],events:[episode],choices:[decision],
+    notes:[{area:'兴趣与日常',topic:'画展',detail:'看展',kind:'明确表达',refs:[0]}]}
+  const read=changes=>datedPortrait(point,{action:'portrait'},signal,async()=>response({...view,...changes}))
+  assert.deepEqual(await read({}),view)
+  for(const invalid of [{use:[0]},{events:[{...episode,open:0}]},
+    {events:[{...episode,steps:[...episode.steps].reverse()}]},
+    {choices:[{...decision,counter:[1]}]},{choices:[{...decision,refs:[1]}]},
+    {choices:[{...decision,refs:[1,2]}]}]) await assert.rejects(read(invalid),/invalid_reply/)
+})
+
+test('statement citations must reproduce the reply and point into its own evidence',async()=>{
+  const request={...point,mode:'voice',portraitId:'current'}
+  const statement={kind:'事实',text:'我在看画展',refs:[0]}
+  const reply={kind:'model',mode:'voice',body:statement.text,context:'u',sources:[records[0]],
+    evidence:[records[0]],profile:[{kind:'明确表达',topic:'画展',detail:'看展',relevant:true,sources:[records[0]]}],
+    exploration:{rounds:[[{query:'画展',days:3,nearby:false}]],added:0}}
+  const send=s=>personal(request,signal,{action:'answer'},async()=>response({...reply,statements:[s]}))
+  assert.equal((await send(statement)).body,statement.text)
+  for(const change of [{refs:[]},{refs:[1]},{refs:[true]},{kind:'随便猜的'},{text:'已结束'}])
+    await assert.rejects(send({...statement,...change}),/invalid_reply/)
+})
+
 test('large dated portraits accept the last reference and reject out-of-budget data',async()=>{
   const selected=Array.from({length:384},(_,i)=>({...records[0],text:'画展笔记'+i}))
   const full={kind:'portrait',id:'new',total:3000,days:100,generated:true,records:selected,

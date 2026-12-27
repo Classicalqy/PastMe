@@ -19,12 +19,13 @@ export type Voice = {
 }
 export type Exploration = {rounds:{query:string,days:number,nearby:boolean}[][],added:number}
 export type Facet = {topic:string,detail:string,kind:'明确表达'|'提问线索'|'可能的倾向',relevant:boolean,sources:Quote[]}
+export type Statement = {kind:'事实'|'推测'|'回应'|'追问',text:string,refs:number[]}
 export type Preview = {kind:'preview',preview:string,records:Quote[],examples:Example[],exploration?:Exploration,
   retrieval:'hybrid'|'lexical',expandedFrom:string|null,
   contextTurns:number,openIndices:number[],required:boolean} &
   ({mode:'memory',style:Style}|{mode:'voice',style:Voice|null})
 export type Letter = {kind:'model',mode:Mode,body:string,context:string,sources:Quote[],excerptsOnly?:boolean,dialogueOnly?:true,
-  exploration?:Exploration,profile?:Facet[],style?:Voice|null,evidence?:Quote[]}
+  exploration?:Exploration,profile?:Facet[],style?:Voice|null,evidence?:Quote[],statements?:Statement[]}
 type Request = Point & {question:string, parent?:string,mode?:Mode,offerExamples?:boolean,portraitId?:string}
 type Status = {kind:'no_match'|'unsupported'}|{kind:'insufficient_style',minimum:number}
 type Selection = {action:'answer'} | {action:'explore'} | {action?:'compose',preview:string,use:number[],useExamples?:number[]}
@@ -40,8 +41,10 @@ function withinPoint(item:Quote,point:Point) {
 }
 
 export type DatedNote = {area:string,topic:string,detail:string,kind:Facet['kind']|'本机归类',refs:number[]}
+export type Episode = {topic:string,steps:{ref:number,stage:string}[],open:number|null}
+export type Choice = {dimension:string,when:string,criterion:string,refs:number[],counter:number[]}
 export type Snapshot = {kind:'portrait',id:string,generated:boolean,total:number,days:number,discarded?:number,
-  records:Quote[],groups:string[],use:number[],notes:DatedNote[]}
+  records:Quote[],groups:string[],use:number[],notes:DatedNote[],events?:Episode[],choices?:Choice[]}
 type PortraitAction = {action:'portrait'}|{action:'build_portrait',portraitId:string,use:number[]}|
   {action:'clear_portrait',portraitId:string}
 
@@ -62,9 +65,37 @@ export async function datedPortrait(point:Point, change:PortraitAction, signal:A
     !Array.isArray(notes)||notes.length>32||(generated&&!notes.length) ||
     notes.some(n=>!n||!n.area||!n.topic||!n.detail||[n.area,n.topic,n.detail].some(v=>typeof v!=='string')||
       !(generated?['明确表达','提问线索','可能的倾向']:['本机归类']).includes(n.kind)||
-      !Array.isArray(n.refs)||!n.refs.length||(generated&&n.refs.length>3)||n.refs.some(i=>!use.includes(i))))
+      !Array.isArray(n.refs)||!n.refs.length||(generated&&n.refs.length>3)||n.refs.some(i=>!use.includes(i))) ||
+    !validConnections(result))
     throw new Error('invalid_reply')
   return result
+}
+
+function validConnections({events=[],choices=[],records,use,generated}:Snapshot) {
+  const text=(s:unknown)=>typeof s==='string' && !!s.trim()
+  const at=(i:number)=>records[i].date+records[i].at
+  if(!Array.isArray(events)||events.length>8||!Array.isArray(choices)||choices.length>(generated?7:0)) return false
+  return events.every(e=>e && text(e.topic) && Array.isArray(e.steps) && e.steps.length>=2 && e.steps.length<=6 &&
+    e.steps.every((s,i)=>s && use.includes(s.ref) && ['记录','打算','进展','困难','疑问'].includes(s.stage)
+      && (!i||at(s.ref)>=at(e.steps[i-1].ref))) &&
+    new Set(e.steps.map(s=>s.ref)).size===e.steps.length &&
+    (e.open===null||e.steps.some(s=>s.ref===e.open && ['疑问','困难'].includes(s.stage)))) &&
+    choices.every(c=>c && [c.dimension,c.when,c.criterion].every(text) &&
+      Array.isArray(c.refs) && c.refs.length>=2 && c.refs.length<=3 &&
+      Array.isArray(c.counter) && c.counter.length<=2 &&
+      [...c.refs,...c.counter].every(i=>use.includes(i)) &&
+      new Set([...c.refs,...c.counter]).size===c.refs.length+c.counter.length)
+}
+
+function validStatements({statements,body,sources,excerptsOnly,dialogueOnly}:Letter) {
+  if(statements===undefined) return true
+  return !excerptsOnly && !dialogueOnly && Array.isArray(statements) && !!statements.length &&
+    statements.length<=10 && Array.isArray(sources) &&
+    statements.every(s=>s && typeof s.text==='string' && s.text.trim() && Array.isArray(s.refs) &&
+      ['事实','推测','回应','追问'].includes(s.kind) && (s.kind!=='事实'||s.refs.length>0) &&
+      s.refs.every(i=>Number.isInteger(i) && i>=0 && i<sources.length)) &&
+    statements.map(s=>s.text).join('').trim()===body &&
+    sources.every((_,i)=>statements.some(s=>s.refs.includes(i)))
 }
 
 function validExploration(value:Exploration) {
@@ -108,8 +139,9 @@ export async function personal(request:Request, signal:AbortSignal, selection?:S
   if(['no_match','unsupported','insufficient_style'].includes(result.kind)) return result
   const mode = request.mode ?? 'memory'
   if((result.mode??'memory')!==mode) throw new Error('invalid_reply')
+  if(!validStatements(result)) throw new Error('invalid_reply')
   if(result.dialogueOnly!==undefined) {
-    if(action!=='answer'||!request.parent||result.kind!=='model'||result.dialogueOnly!==true||
+    if(action!=='answer'||(!request.parent && result.opening!==true)||result.kind!=='model'||result.dialogueOnly!==true||
       !validRecords(result.sources,0)||typeof result.context!=='string'||!result.context||
       typeof result.body!=='string'||!result.body.trim()||result.excerptsOnly||
       result.exploration||result.profile||result.evidence) throw new Error('invalid_reply')

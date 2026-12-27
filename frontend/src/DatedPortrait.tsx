@@ -51,10 +51,45 @@ export function useDatedPortrait(point:Point,automatic:boolean) {
   return {snapshot,use,choose,auto,setAuto,busy,error,run}
 }
 
+function Connections({value}:{value:Snapshot}) {
+  const {events=[],choices=[],records} = value
+  const quote = (i:number) => <blockquote key={i}>
+    <time>{records[i].date}　{records[i].at}</time>{records[i].text}{records[i].partial?'…':''}
+  </blockquote>
+  return <>
+    {!!events.length && <section className="dp-connections">
+      <h4>事情是怎么一步步走到这里的</h4>
+      <small>按原话时间排列。相关记录可能属于不同的事，疑问也可能已经解决。</small>
+      {events.map(({topic,steps,open},i)=><details key={i}>
+        <summary><strong>{topic}</strong>　{records[steps[0].ref].date} 至 {records[steps.at(-1)!.ref].date}</summary>
+        <ol>{steps.map(({ref,stage})=><li key={ref}>
+          <time>{records[ref].date}　{records[ref].at}</time>
+          <span>{ref===open?'那时可能还想知道':stage}</span>
+          <p>{records[ref].text}{records[ref].partial?'…':''}</p>
+        </li>)}</ol>
+      </details>)}
+    </section>}
+    {!!choices.length && <section className="dp-connections">
+      <h4>我会怎么选</h4>
+      <small>根据多段对话推测，只适用于类似的情境。</small>
+      {choices.map((c,i)=><div key={i}>
+        <p><strong>{c.dimension}　</strong>{c.when}，{c.criterion}</p>
+        <details><summary>{c.refs.length} 条依据{c.counter.length>0?' · '+c.counter.length+' 条不同的选择':''}</summary>
+          {c.refs.map(quote)}
+          {!!c.counter.length && <><p>也有过不同的考虑</p>{c.counter.map(quote)}</>}
+        </details>
+      </div>)}
+    </section>}
+  </>
+}
+
 export function ProfileSummary({value}:{value:Snapshot}) {
   return <details className="dp-summary">
-    <summary>{value.generated?'查看完整画像':'查看本机整理'} · {value.notes.length} {value.generated?'个要点':'个方面'}</summary>
+    <summary>{value.generated?'查看完整画像':'查看本机整理'} · {value.notes.length} {value.generated?'个要点':'个方面'}
+      {!!value.events?.length && ' · '+value.events.length+' 组经历'}
+      {!!value.choices?.length && ' · '+value.choices.length+' 项取舍'}</summary>
     <div>{!!value.discarded && <p>有 {value.discarded} 项未通过核对，已略去。</p>}
+    <Connections value={value}/>
     {Array.from(new Set(value.notes.map(n=>n.area))).map(area=><section key={area}>
       <h4>{area}</h4>
       {value.notes.filter(n=>n.area===area).map((n,i)=><div key={i}>

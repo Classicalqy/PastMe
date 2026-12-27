@@ -32,7 +32,7 @@ def check(book, dates, live=False):
         raise RuntimeError("Unexpected model call")
 
     model = openai_api.MODELS[0]
-    agent = PersonalAgent(book, partial(openai_api.completion, model) if live else offline)
+    agent = PersonalAgent(book, partial(openai_api.personal_completion, model) if live else offline)
     archive = [normalize(r.text) for r, _, _ in book.rows]
     report = ["# Past Me · 新问题试聊", "",
               f"模型为 {model}。首题比较所选时点，第二题只比较首尾。每次均为独立首轮，未发送历史原话。",

@@ -345,11 +345,11 @@ def _expand(scored, candidates, previous, kind, index, end):
     return [(s, m) for m, s in scores.items()]
 
 
-def select(pool, start, end, question, *, previous=(), pending=(), ask=False, follow="", strict=False,
+def select(pool, start, end, question, *, previous=(), pending=(), ask=False, follow="",
            index=None, expand=False, seen=(), preferred=()):
-    """Rank in the dated prefix only. No evidence or statistics from future rows."""
+    """Rank candidates for strict recall and show the shortlist in chronological order."""
     scope = _scope(question, start)
-    candidates = _window(pool, start, end, question, scope, strict)
+    candidates = _window(pool, start, end, question, scope, strict=True)
     if not candidates:
         return ()
     exclude = EXCLUDE_RESEARCH.search(question)
@@ -359,9 +359,6 @@ def select(pool, start, end, question, *, previous=(), pending=(), ask=False, fo
     tags = perspective.topics(question) | _fields(question)
     if re.search(r"喜欢吃|吃什么|想吃|爱吃|口味|美食", question):
         tags.add("吃饭与做菜")
-    # How the reply should be phrased is not its subject.
-    if not strict:
-        tags -= {"措辞与沟通", "翻译与润色"}
     words = _keywords(question)
     if exclude:
         tags &= LIFE
@@ -387,8 +384,7 @@ def select(pool, start, end, question, *, previous=(), pending=(), ask=False, fo
     # window only. A ubiquitous phrase cannot displace a precise match.
     counts = Counter(w for m in candidates for w in words & m.words)
     weights = {w: min(len(w), 4) ** 1.5 * log1p(len(candidates)/n) for w, n in counts.items()}
-    broad = bool(ask or (BROAD.search(question) and (strict or not words)) or (scope and not words))
-    specific = bool(words and not strict and not ask and not life and not broad)
+    broad = bool(ask or BROAD.search(question) or (scope and not words))
     narrow_research = research and kind != "research"
     scored = []
     for m in candidates:
@@ -405,14 +401,9 @@ def select(pool, start, end, question, *, previous=(), pending=(), ask=False, fo
             continue
         if research and not m.research and not match:
             continue
-        if specific and m not in previous and not similar:
-            # One incidental bigram (e.g. a time of day) isn't enough for a
-            # long scenario. Don't infer a specific study from its field alone.
-            precise = any(len(w) >= 3 or w.isascii() for w in common)
-            if not precise and len(words) >= 6 and len(common) < 2 and not (match and not research):
-                continue
-            if narrow_research and not common:
-                continue
+        # A shared field alone cannot confirm a specific research subject.
+        if narrow_research and words and not broad and not common and not similar and m not in previous:
+            continue
         if tags and not match and not similar and not any(len(w) >= 3 or w.isascii() for w in common):
             continue
         # Cap the effect of overlapping character n-grams. A long copy of the
@@ -441,7 +432,6 @@ def select(pool, start, end, question, *, previous=(), pending=(), ask=False, fo
         scored = _expand(scored, candidates, previous, kind, index, end)
     if preferred:
         scored = [(s*1.55 if m in preferred else s,m) for s,m in scored]
-    limit = DETAIL_RECORDS if expand else OVERVIEW_RECORDS if kind and not strict else MAX_RECORDS
+    limit = DETAIL_RECORDS if expand else MAX_RECORDS
     result = _shortlist(scored, limit=limit, expand=expand, priority=previous[:1] if expand else ())
-    # The fact-checking view shows a timeline. Chat keeps strongest first.
-    return tuple(sorted(result, key=lambda m: m.stamp)) if strict else result
+    return tuple(sorted(result, key=lambda m: m.stamp))

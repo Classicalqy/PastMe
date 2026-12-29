@@ -30,7 +30,7 @@ def row(text, days=0, minutes=0, chat=None, **opts):
 class RecallTests(TestCase):
     def setUp(self):
         self.model = Mock()
-        self.base = dict(mode="voice", date="2026-12-24", clock="18:30")
+        self.base = dict(mode="memory", date="2026-12-24", clock="18:30")
         self.rows = [
             row("我想研究不同波长的光如何影响藻类生长", 45),
             row("我更想研究珊瑚在高温时为什么会白化", 32),
@@ -59,16 +59,18 @@ class RecallTests(TestCase):
         self.assertNotIn("local-id", user["content"])
         return developer["content"], json.loads(user["content"])
 
-    def test_open_interest_gets_recent_direct_statements_then_cited_reply(self):
+    def test_open_interest_shows_chronological_evidence_then_cited_reply(self):
         v = self.preview()
         self.assertTrue(v["required"])
-        self.assertIsNone(v["style"])  # Evidence works even for a tiny archive.
-        self.assertEqual([q["text"] for q in v["records"]], [self.rows[i].text for i in (1,0)])
-        self.assertEqual(self.preview("你最近对哪些科研问题感兴趣？")["records"], v["records"])
+        self.assertIn("近30天中文短句", v["style"])
+        self.assertEqual([q["text"] for q in v["records"]], [self.rows[i].text for i in (0,1)])
+        # Strict recall interprets 最近 as a 30-day window. Both records are older.
+        self.assertEqual(self.preview("你最近对哪些科研问题感兴趣？"), {"kind":"no_match"})
+        self.assertEqual(self.preview("你对哪些科研问题感兴趣？")["records"], v["records"])
         prefix = PersonalAgent(Daybook(self.rows[:-1]), self.model)
         self.assertEqual(v, prefix.query(dict(self.base, action="preview", question=INTEREST)))
         self.model.assert_not_called()
-        self.model.return_value = json.dumps(dict(body="我想弄懂高温到底怎么让珊瑚白化的", refs=[1]))
+        self.model.return_value = json.dumps(dict(body="我想弄懂高温到底怎么让珊瑚白化的", refs=[2]))
         result = self.send(v, use=[1,0])
         prompt, packet = self.packet()
         self.assertIn("研究对象", prompt)
@@ -76,14 +78,14 @@ class RecallTests(TestCase):
         self.assertEqual(packet["截至"], "2026-12-24 18:30 UTC+8")
         self.assertEqual(packet["来信"], INTEREST)
         self.assertEqual(packet["原话"], [dict(m, 编号=i) for i,m in enumerate(v["records"], 1)])
-        self.assertEqual(result["sources"], v["records"][:1])
-        self.assertEqual(result["mode"], "voice")
+        self.assertEqual(result["sources"], v["records"][1:])
+        self.assertEqual(result["mode"], "memory")
 
     def test_minutes_and_scope_matter_more_than_wall_clock(self):
         self.assertGreater(time_weight(NOW, NOW), time_weight(NOW-timedelta(minutes=1), NOW))
         self.assertAlmostEqual(time_weight(NOW-timedelta(days=HALF_LIFE), NOW), .65)
         self.assertGreater(time_weight(NOW-timedelta(days=1), NOW), time_weight(NOW-timedelta(days=2), NOW))
-        self.assertEqual(self.preview(clock="18:31")["records"][0]["at"], "18:31")
+        self.assertEqual(self.preview(clock="18:31")["records"][-1]["at"], "18:31")
         for q in ["今天你喜欢什么科研方向？", "你当时研究过行星大气吗？", "2026年12月25日你在忙什么？"]:
             self.assertEqual(self.preview(q), {"kind":"no_match"})
         self.assertEqual(self.preview("2026年11月你想做什么研究？")["records"], self.preview()["records"])
@@ -94,7 +96,7 @@ class RecallTests(TestCase):
                             row("我准备给胶片相机换个镜头", 3)]
         self.agent = PersonalAgent(Daybook(rows), self.model)
         self.model.return_value = json.dumps(dict(body="珊瑚白化那个，后来还在做吗？", refs=[1]))
-        first = self.send(self.preview(), use=[0])
+        first = self.send(self.preview(), use=[1])
         parent = first["context"]
         follow = self.preview("那具体说说？", parent=parent)
         self.assertIn("珊瑚", str(follow["records"]))
@@ -121,7 +123,7 @@ class RecallTests(TestCase):
             self.send(v, question="你那时的研究兴趣是什么？")
         self.model.assert_not_called()
         self.model.return_value = json.dumps(dict(body="我想研究藻类生长", refs=[1]))
-        self.assertEqual(self.send(v, use=[1])["sources"], v["records"][1:])
+        self.assertEqual(self.send(v, use=[0])["sources"], v["records"][:1])
         _, packet = self.packet()
         self.assertNotIn("珊瑚", str(packet))
         self.assertEqual(packet["原话"][0]["编号"], 1)
@@ -229,20 +231,3 @@ class RecallTests(TestCase):
             idx2 = semantic.open_local(visible)
             self.assertEqual(idx2.vectors.shape[0], 2)
             self.assertEqual(scores, idx2.scores("海水升温对礁石生物的影响", visible))
-
-    def test_user_can_send_both_types_of_context_independently(self):
-        rows = [row("我觉得还是选紫色的吧", 10+i) for i in range(9)]
-        self.agent = PersonalAgent(Daybook(rows+self.rows), self.model)
-        v = self.preview(offerExamples=True)
-        self.assertTrue(v["style"])
-        self.assertTrue(v["examples"])
-        self.assertFalse({m["text"] for m in v["records"]} & {s["text"] for s in v["examples"]})
-        self.model.return_value = json.dumps(dict(body="想研究高温怎么影响珊瑚", refs=[1]))
-        self.send(v, use=[0], offerExamples=True, useExamples=[0])
-        _, packet = self.packet()
-        self.assertEqual(packet["原话"], [dict(v["records"][0], 编号=1)])
-        self.assertEqual(packet["参考样例"], v["examples"][:1])
-        self.assertIn("风格画像", packet)
-        self.assertNotIn("藻类", str(packet))
-        self.send(v, use=[0], offerExamples=True)
-        self.assertNotIn("参考样例", self.packet()[1])

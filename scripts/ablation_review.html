@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Past Me · 36 题实验审核稿</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:72px}
+body{margin:0;background:#f8f5ee;color:#372e27;font:16px/1.7 system-ui,"PingFang SC",sans-serif;overflow-wrap:anywhere}
+header,nav,main,footer{max-width:946px;margin:auto;padding:0 20px}
+header{padding-top:38px;padding-bottom:22px}
+h1,h2,h3,p,blockquote{margin:0}
+h1,h2,h3{font:600 1.27rem/1.55 Georgia,"Songti SC","STSong",serif}
+h1{font-size:clamp(29px,5vw,42px);margin:8px 0}
+header p,.guide,footer,p.sub,.head p{font-size:14px;color:#6e6155}
+.flag,.meta,time,small{font:500 13px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.flag,.meta a,.answer b,summary{color:#963f24}
+.flag{letter-spacing:.08em}
+nav,.meta,.actions,.head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.bar{background:#f8f5ee;position:sticky;top:0;z-index:2;border-block:1px solid #e7ded2}
+nav{padding-block:9px}
+a{text-decoration:none;color:inherit}
+nav a,button{font:500 14px/1.55 system-ui,sans-serif;border:0;background:transparent;border-radius:7px;padding:7px 11px;color:inherit;cursor:pointer}
+nav a:hover,nav a.active,button:hover{background:#eee2d1;color:#803822}
+button{border:1px solid #d7c9b6;background:#fffdf9}
+#notes{margin-left:auto;background:#894029;border:0;color:#fff}
+.head{margin:34px 0 14px;gap:5px 16px}
+h2{font-size:24px}
+small{display:inline-block;margin-left:4px;color:#756a5e}
+article,.memo{background:#fffefb;border:1px solid #e3d8c9;border-radius:15px;padding:20px 24px;margin-bottom:15px}
+article:target,article.marked,.memo{border-color:#b45333}
+.meta a{font-weight:700;letter-spacing:.04em}
+.meta label{margin-left:auto;cursor:pointer}
+input{accent-color:#923d22;vertical-align:-2px;width:15px;height:15px}
+time,.meta label{color:#72685d}
+h3{margin:14px 0}
+.answer{display:flex;align-items:baseline;gap:15px}
+.answer b{flex:none;font-size:14px;font-weight:600}
+ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 7px;padding:0;margin:10px 0;font-size:13px}
+li{background:#edf2ec;color:#34513e;padding:4px 8px;border-radius:5px}
+.guide{margin-top:9px}
+details{border-top:1px solid #eee7de;margin-top:13px;padding-top:10px}
+summary{cursor:pointer;font-size:14px;width:fit-content}
+h4{font-size:13px;color:#746356;margin:15px 0 8px}
+blockquote{border-left:2px solid #e5d2bc;padding:3px 0 3px 14px;margin-bottom:7px;font-size:14px;white-space:pre-line}
+blockquote time{display:block;font-size:12px;margin-bottom:2px}
+textarea{width:100%;border:1px solid #e3d8c9;border-radius:6px;padding:10px;font:inherit;margin-top:12px;resize:vertical;background:#fffcf7;color:inherit}
+footer{padding-block:14px 42px}
+#memo{margin-top:20px}
+@media(max-width:720px){html{scroll-padding-top:124px}nav{gap:2px;padding:7px 10px}nav a,button{font-size:13px;padding:7px}article{padding:15px}header,main,footer{padding-inline:12px}.answer{display:block}.meta{gap:6px}.meta time,.meta label{font-size:12px}h3{font-size:18px}}
+@media print{body{background:white}.bar,button,.memo,.meta label,textarea{display:none}article{break-inside:avoid}.head{break-after:avoid}header{padding-top:0}}
+</style>
+<header>
+  <div class="flag">PAST ME　 /　私有审核稿　 · 　尚未运行</div>
+  <h1>四个时期，三十六道题</h1>
+  <p>2024 年 12 月至 2026 年 6 月　·　北京时间，含所选分钟　·　版本 {{revision}}</p>
+  <p>事实、边界和接话共用四个时刻。八次选择分别回到表态之前。每题都能展开原话，编号对应本机导出的行号。</p>
+  <p>三组收到同一题面。Baseline 只看题面和时刻，RAG 额外取最多八条记忆，Past Me 使用时点画像与动态检索。答案表仅供评分。</p>
+</header>
+<div class="bar"><nav aria-label="题型">
+  <a href="#F">事实 12</a><a href="#T">边界 8</a><a href="#D">决策 8</a><a href="#S">接话 8</a>
+  <button id="expand" type="button">展开原话</button><button type="button" id="notes">修改意见 · 0</button>
+</nav></div>
+<main>
+<div class="memo" id="memo" hidden>
+  <h2>修改意见</h2>
+  <p class="sub">勾选有疑问的题目并填写意见。请复制下方内容发回对话。关闭页面后意见会清空，这里不会提交任何内容或启动实验。</p>
+  <textarea id="summary" aria-label="修改意见汇总" rows="5" readonly></textarea>
+  <div class="actions"><button type="button" id="select">选中全部意见</button><button type="button" id="hide">收起</button></div>
+</div>
+{{questions}}
+</main>
+<footer>个人资料，仅供本机核对。片段最多 120 字。缺少记录不代表事件从未发生。选择题衡量当时表达的取舍，接话题只比较语气与回应方式。</footer>
+<script>
+const byId=id=>document.getElementById(id)
+const articles=[...document.querySelectorAll('article')]
+function collect(){
+  const remarks=[]
+  for(const a of articles){
+    const box=a.querySelector('input'), note=a.querySelector('textarea')
+    a.classList.toggle('marked',box.checked)
+    note.hidden=!box.checked
+    if(box.checked)remarks.push(a.id+'　'+(note.value.trim()||'请复核'))
+  }
+  byId('notes').textContent='修改意见 · '+remarks.length
+  byId('summary').value=remarks.join('\n')
+}
+for(const article of articles)article.addEventListener('input',collect)
+byId('expand').onclick=()=>{
+  const all=[...document.querySelectorAll('details')]
+  const show=all.some(d=>!d.open)
+  all.forEach(d=>d.open=show)
+  byId('expand').textContent=show?'收起原话':'展开原话'
+}
+byId('notes').onclick=()=>{collect();byId('memo').hidden=false;byId('memo').scrollIntoView()}
+byId('select').onclick=()=>byId('summary').select()
+byId('hide').onclick=()=>byId('memo').hidden=true
+const links=[...document.querySelectorAll('nav a')]
+function highlight(){
+  const group=links.filter(a=>byId(a.hash.slice(1)).getBoundingClientRect().top<150).pop()||links[0]
+  links.forEach(a=>a.classList.toggle('active',a===group))
+}
+window.addEventListener('scroll',highlight,{passive:true})
+collect()
+highlight()
+</script>
+</html>

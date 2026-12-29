@@ -171,27 +171,25 @@ class ProviderTests(TestCase):
         with self.assertRaises(InvalidReply):
             api.personal_completion(config,[self.messages[0],{"role":"user","content":'{"原话":[]}' }])
 
-    def test_full_compatible_portrait_search_and_grounded_reply(self):
+    def test_compatible_portrait_and_single_call_profile_reply(self):
         self.file.write_text("DEEPSEEK_API_KEY=ds-test",encoding="utf8")
         config = providers.configure("deepseek")
         stamp = datetime(2025,6,10,12,tzinfo=LOCAL_TIME)
         book = Daybook([Turn(stamp,"a","1","我在写光学实验报告，想解释薄膜的干涉条纹")])
-        agent = PersonalAgent(book,partial(api.personal_completion,config),explore=partial(api.structured,config))
+        agent = PersonalAgent(book,partial(api.personal_completion,config),portrait_model=partial(api.structured,config))
         note = dict(topic="光学",detail="在写光学实验报告",kind="明确表达",refs=[1])
         self.result.read.side_effect = [
             response(dict(notes=[dict(note,area="学习与知识")],events=[],choices=[])),
-            response(dict(focus=[1],intents=["回忆事实"],limit=3,searches=[dict(query="光学",days=7,around=0)])),
-            response(dict(profile=[dict(note,relevant=True)],limit=0,searches=[])),
-            response(dict(parts=[dict(kind="事实",text="我在写光学实验报告",evidence=[dict(ref=1,quote="光学实验报告")])])),
+            response(dict(body="我在写光学实验报告",refs=[1])),
         ]
         point = dict(date="2025-06-10",clock="12:00")
         before = agent.query(dict(point,action="portrait"))
         self.client.request.assert_not_called()
         saved = agent.query(dict(point,action="build_portrait",portraitId=before["id"],use=before["use"]))
-        answer = agent.query(dict(point,action="answer",mode="voice",question="你在写什么？",portraitId=saved["id"]))
+        answer = agent.query(dict(point,action="profile",mode="voice",question="你在写什么实验报告？",portraitId=saved["id"]))
         self.assertEqual(answer["sources"],before["records"])
-        self.assertEqual(answer["exploration"]["limits"],[3])
-        self.assertEqual(self.client.request.call_count,4)
+        self.assertEqual(answer["portraitId"],saved["id"])
+        self.assertEqual(self.client.request.call_count,2)
         for call in self.client.request.call_args_list:
             self.assertEqual(call.kwargs["headers"]["Authorization"],"Bearer ds-test")
             self.assertEqual(json.loads(call.kwargs["body"])["model"],config.model)

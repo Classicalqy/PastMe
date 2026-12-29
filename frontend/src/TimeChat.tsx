@@ -3,23 +3,24 @@ import {ArrowUpRight, Compass, Feather, MessageCircle, RotateCcw, X} from 'lucid
 import {human,type Point} from './day.ts'
 import {keyFile, keyName, modelLabel, provider, recipient} from './provider.ts'
 import {DatedPortrait,ProfileSummary,useDatedPortrait} from './DatedPortrait.tsx'
-import {evidenceLimits, initialSelection, personal, personalError, type Preview, type Quote, type Letter, type Mode, type Voice,
-  type Example, type Exploration, type Facet, type Snapshot} from './personal.ts'
+import {ragLimit, styleLimit, selectedHints, initialSelection, personal, personalError,
+  type Hint, type Preview, type Quote, type Letter, type Mode, type Snapshot} from './personal.ts'
 import './timechat.css'
 
 export const personalModel = document.querySelector<HTMLMetaElement>('meta[name="pastme-personal"]')?.content
 const label = modelLabel(personalModel??'')
 const missing = !!document.querySelector('meta[name="pastme-missing-key"]')
-type Entry = {question:string,reply:Letter,voice?:Voice,examples:Example[]}
+type Entry = {question:string,reply:Letter}
 const questions = [
   '你当时对哪些科研问题感兴趣？',
   '最近你在学什么、忙什么，还有哪些事没拿定主意？',
   '你当时在学哪些课程？',
   '如果能给十年后的自己寄一张只能录十秒声音的明信片，你会录什么？',
   '朋友第一次做蛋糕，特别难吃。他问你味道怎么样，你会怎么回他？',
-  '你想让一家深夜书店多一条什么奇怪的店规？'
+  '你想让一家深夜书店多一条什么奇怪的店规？',
+  '我试了一下，最简单的方案反而效果最好。你第一反应是什么？只回一句。'
 ]
-const labels = ['那时的科研兴趣','最近的我','当时在学什么','十秒的声音明信片','朋友的蛋糕','深夜书店的店规']
+const labels = ['那时的科研兴趣','最近的我','当时在学什么','十秒的声音明信片','朋友的蛋糕','深夜书店的店规','意外的实验结果']
 
 function RecordText({record,number}:{record:Quote,number?:number}) {
   return <span className="tc-quote">
@@ -39,69 +40,39 @@ function Citations({reply}:{reply:Letter}) {
   </details>
 }
 
-function SearchSteps({search}:{search:Exploration}) {
-  return <details className="tc-search">
-    <summary>查看检索范围和 {search.rounds.flat().length} 个搜索词</summary>
-    {search.rounds.map((step,i)=><div key={i}>
-      <strong>{i?'补查':'首查'} · 模型计划最多{i?'新增':'查找'} {search.limits[i]} 条原话</strong>
-      {step.map((s,j)=><p key={j}><span>{s.nearby?'同段对话':s.days?'近 '+s.days+' 天':'全部历史'}</span>{s.query}</p>)}
+function RagEvidence({reply}:{reply:Letter & {mode:'voice'}}) {
+  const {sources,evidence=[]}=reply
+  if(!evidence.length) return null
+  const other=evidence.filter(m=>!sources.some(s=>s.text===m.text && s.date===m.date && s.at===m.at))
+  return <details>
+    <summary>本轮发送 {evidence.length} 条记忆 · 引用 {sources.length} 条</summary>
+    {sources.map((m,i)=><RecordText key={i} record={m} number={i+1}/>)}
+    {!!other.length && <details>
+      <summary>未引用的 {other.length} 条原话</summary>
+      {other.map((m,i)=><RecordText key={i} record={m}/>)}
+    </details>}
+  </details>
+}
+
+function StyleExamples({reply}:{reply:Letter & {mode:'voice'}}) {
+  if(!reply.scene||!reply.examples?.length) return null
+  return <details className="tc-reactions">
+    <summary>参考表达 · {reply.scene} · {reply.examples.length} 条</summary>
+    <p>本轮发给模型的短句只用于参考语气和反应方式。情境与标签由本机推测。</p>
+    {reply.examples.map((m,i)=><div key={i}><strong>{m.purpose}</strong><RecordText record={m}/></div>)}
+  </details>
+}
+
+function Background({items,preview=false}:{items?:Hint[],preview?:boolean}) {
+  if(!items?.length) return null
+  return <details className="tc-background">
+    <summary>{preview?'将发送的画像摘要':'本轮参考的画像'} · {items.length} 项</summary>
+    <p>这些线索帮助理解当时的处境和取舍。日期表示依据或样本的时间，事实请核对引用原话。</p>
+    {items.map((n,i)=><div key={i}>
+      <small>{n.area} · {n.kind} · {n.date}</small>
+      <p><strong>{n.topic}</strong>　{n.detail}</p>
     </div>)}
-    <p>这些是模型提出的搜索词，可能包含猜测。请以原话为准。</p>
   </details>
-}
-
-function Portrait({items}:{items:Facet[]}) {
-  return <details className="tc-portrait">
-    <summary>本轮整理 · {items.length} 条线索</summary>
-    <div>
-      <p>根据本轮原话整理。点开每一项可以核对依据。</p>
-      {[...items].sort((a,b)=>Number(b.relevant)-Number(a.relevant)).map((f,i)=>
-        <section key={i}>
-          <h3>{f.topic}<span>{f.kind}</span></h3>
-          <p>{f.detail}</p>
-          <details><summary>{f.relevant?'与这次来信相关':'其他近况'} · {f.sources.length} 条原话</summary>
-            {f.sources.map((m,j)=><RecordText key={j} record={m}/>)}
-          </details>
-        </section>)}
-    </div>
-  </details>
-}
-
-function VoiceCard({style:v}:{style:Voice}) {
-  const words = [...v.phrases,...v.emoji]
-  const {preferences=[],habits=[],state=[],patterns=[]} = v
-  return <div className="tc-voice">
-    <div className="row between"><strong>那时的我</strong><span>近 {v.days} 天 · {v.sample} 条短句</span></div>
-    {!!preferences.length && <div className="tc-hints">
-      {preferences.map((p,i)=><p key={i}>{p.topic} · {p.condition}{p.cue}
-        <small>　{p.count} 段对话{p.counter>0 && <>，另 {p.counter} 段有不同取舍</>}</small>
-      </p>)}
-    </div>}
-    {state.map((s,i)=><p key={i} className="tc-state">
-      <span>{s.kind}</span>{s.focus||s.topic}<small>　{s.daysAgo===0?'当天':s.daysAgo+' 天前'}</small>
-    </p>)}
-    <p className="tc-habit">{habits.length?habits.map(h=>h.cue).join(' · '):
-      v.thinking.map(t=>t.name).join(' · ')||'暂时看不出重复的提问习惯'}</p>
-    <details><summary>查看画像{patterns.length?'与 '+patterns.length+' 条表达样例':''}</summary>
-      <h3>取舍与习惯 · 近 {v.decisionDays} 天</h3>
-      {preferences.length ? preferences.map((p,i)=><p key={i}>
-        {p.condition}{p.cue} · 最近一次在 {p.last}{p.alternative && '，也有过「'+p.alternative+'」的选择'}
-      </p>) : <p>未找到和这道题直接相关的明确选择。</p>}
-      {habits.map(h=><p key={h.cue}>{h.cue} · {h.count} 段对话</p>)}
-      {!!state.length && <><h3>最近在想什么 · 近 {v.stateDays} 天</h3>
-        {state.map((s,i)=><p key={i}>{s.kind} · {[s.topic,s.focus].filter(Boolean).join('，')}</p>)}
-        <p>只根据当时的表达推测，计划可能有变，疑问也可能已经解决。</p></>}
-      {!!patterns.length && <><h3>说话的节奏</h3>
-        <p>□ 替换了具体内容，模型只参考语气和停顿。</p>
-        {patterns.map(p=><p className="tc-pattern" key={p.pattern}><small>{p.scene}</small>{p.pattern}</p>)}</>}
-      <h3>表达统计 · 近 {v.days} 天</h3>
-      <p>中位句长 {v.median} 字，{v.followups} 条追问。以「我」开头 {v.firstPerson} 条，文字或数字结尾 {v.bare} 条。</p>
-      {!!words.length && <p>{words.map(([word,n])=>word+' × '+n).join('　')}</p>}
-      {!!v.associations.length && <p>可联想的题材 · {v.associations.join('、')}</p>}
-      {v.thinking.map(t=><p key={t.name}>{t.cue} · {t.count} 条{v.basis}</p>)}
-      <p>{v.speaking.join('，')}。</p>
-    </details>
-  </div>
 }
 
 function ConversationPreview({log,count}:{log:Entry[],count:number}) {
@@ -115,50 +86,45 @@ function ConversationPreview({log,count}:{log:Entry[],count:number}) {
   </details>
 }
 
-function Selection({plan,use,samples,toggle,toggleSample,log,offer,onOffer,busy}:{
+function Selection({plan,use,samples,toggle,toggleSample,log,busy}:{
   plan:Preview,use:number[],samples:number[],toggle:(n:number)=>void,toggleSample:(n:number)=>void,
-  log:Entry[],offer:boolean,onOffer:()=>void,busy:boolean
+  log:Entry[],busy:boolean
 }) {
-  const search = plan.exploration
+  const hints = selectedHints(plan.background??[],use,samples)
+  const exampleList = <div className="tc-examples">
+    {plan.scene && <strong>参考表达 · {plan.scene}</strong>}
+    {plan.examples.length ? <>
+      <p>已选 {samples.length} / {plan.examples.length} 条。仅发送勾选的真实短句，供模型参考语气和反应方式，不能作为事实引用。</p>
+      {plan.examples.map((record,i)=><label key={i}>
+        <input type="checkbox" disabled={busy} checked={samples.includes(i)} onChange={()=>toggleSample(i)}/>
+        <span><small>{record.purpose}</small><RecordText record={record}/></span>
+      </label>)}
+    </> : <p>没有找到合适的表达样例。</p>}
+  </div>
   return <section aria-label="发送预览" className="tc-selection">
+    {plan.mode==='voice' && <>
+      <Background items={hints} preview/>
+      <p>取消勾选原话也会略去依赖它的画像要点。{!hints.length && '本轮不附画像摘要。'}</p>
+    </>}
     {plan.records.length ? <>
-      <div className="row between"><strong>{search?(search.added?'又找到 '+search.added+' 条原话':'模型找到的记忆'):
-        plan.retrieval==='hybrid'?'语义与关键词检索':'关键词与话题检索'}</strong><span>已选 {use.length} / {plan.records.length} 条</span></div>
+      <div className="row between"><strong>{plan.retrieval==='hybrid'?'语义与关键词检索':'关键词与话题检索'}</strong><span>已选 {use.length} / {plan.records.length} 条</span></div>
       {plan.expandedFrom && <p className="tc-subject">继续展开「{plan.expandedFrom}」</p>}
-      {search ? <>
-        <p>{search.added?'模型根据上次勾选的内容补查了其他线索。新原话排在前面，还没有发给模型。':
-          '模型根据问题决定查什么、查多少条。本机按相关性和时间筛选，只把你勾选的原话发给模型。'}</p>
-        <SearchSteps search={search}/>
-      </>:<p>相近的记忆优先看近期。{plan.mode==='memory' && '下方按时间排列。'}<strong>发送时会附上勾选的原话。</strong></p>}
+      <p>相近的记忆优先看近期。{plan.mode==='memory' && '下方按时间排列。'}<strong>发送时会附上勾选的原话。</strong></p>
       {plan.records.map((record,i)=><label key={i}>
         <input type="checkbox" disabled={busy} checked={use.includes(i)} onChange={()=>toggle(i)}/>
-        <span>{search && i<search.added?<small>补查所得</small>:plan.openIndices.includes(i)&&<small>近期疑问</small>}<RecordText record={record}/></span>
+        <span>{plan.openIndices.includes(i)&&<small>近期疑问</small>}<RecordText record={record}/></span>
       </label>)}
-      {!use.length && <p>{plan.required?'回答这个问题需要至少一条记忆。':'已取消全部记忆，按画像拟写。'}</p>}
-    </> : <p>没有找到相关记忆，这轮按画像拟写。</p>}
-    {plan.mode==='voice' ? plan.style && <>
-      <details><summary>查看当时的取舍、近况和表达习惯</summary><VoiceCard style={plan.style}/></details>
-      {!search && <button type="button" disabled={busy} className="tc-offer" onClick={onOffer} aria-expanded={offer}>
-        {offer?'收起并取消所有样例':'另选语气样例（可选）'}
-      </button>}
-      {offer && <div className="tc-examples">
-        {plan.examples.length ? <>
-          <p>已选 {samples.length} / {plan.examples.length} 条。仅供拟写，不能作为事实引用。</p>
-          {plan.examples.map((record,i)=><label key={i}>
-            <input type="checkbox" disabled={busy} checked={samples.includes(i)} onChange={()=>toggleSample(i)}/>
-            <span><small>{record.purpose}</small><RecordText record={record}/></span>
-          </label>)}
-        </> : <p>没有找到额外的语气样例。</p>}
-      </div>}
-    </> : <details>
+      {!use.length && <p>{plan.required?'回答这个问题需要至少一条记忆。':'这轮不附事实依据。'}</p>}
+    </> : <p>这轮不附事实依据，可以直接接话。</p>}
+    {plan.mode==='voice' ? exampleList : <details>
       <summary>近 30 天的风格统计 · {plan.style.近30天中文短句} 条中文短句</summary>
       {(['提问方式','表达习惯'] as const).map(k=><p key={k}>{k}　{plan.style[k].map(([name,n])=>name+' '+n+' 条').join('、') || '暂无'}</p>)}
       <p>常用表情　{plan.style.常用表情.join(' ')||'暂无'}</p>
       {!!plan.style.脱敏句式?.length && <p>脱敏句式　{plan.style.脱敏句式.join('　')}</p>}
     </details>}
     <ConversationPreview log={log} count={plan.contextTurns}/>
-    <p>确认后，{recipient} 会收到所选时刻、来信{plan.style?'、风格信息':''}{plan.contextTurns?'、上述问答':''}
-      {use.length?'、'+use.length+' 条勾选的记忆':''}{samples.length?'、'+samples.length+' 条样例':''}{search?'和由此整理的画像':''}。可能产生费用，请先检查隐私。</p>
+    <p>确认后，{recipient} 会收到所选时刻、来信{plan.scene?'、情境标签':''}{plan.style?'、风格信息':''}{plan.contextTurns?'、上述问答':''}
+      {hints.length?'、'+hints.length+' 项画像摘要':''}{use.length?'、'+use.length+' 条勾选的记忆':''}{samples.length?'、'+samples.length+' 条样例':''}。可能产生费用，请先检查隐私。</p>
   </section>
 }
 
@@ -171,23 +137,22 @@ export function TimeChat({point,hasToday}:{point:Point,hasToday:boolean}) {
   async function enter() {
     if(!first || await run('build')) setOpen(true)
   }
-  return <>
+  return <section aria-label="和过去的自己聊天">
     <DatedPortrait state={state} model={label} missing={missing} locked={locked}/>
-    {snapshot && <Conversation key={snapshot.id} {...{point,hasToday,snapshot,open,setOpen,enter,setLocked}}
+    {snapshot && <Conversation key={snapshot.id} {...{point,hasToday,snapshot,setOpen,open,enter,setLocked}}
       disabled={!!busy||(first&&!use.length)} prepare={first}/>}
-  </>
+  </section>
 }
 
 function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepare,setLocked}:{
   point:Point,hasToday:boolean,snapshot:Snapshot,open:boolean,setOpen:(value:boolean)=>void,
-  enter:()=>Promise<void>,disabled:boolean,prepare:boolean,setLocked:(busy:boolean)=>void
+  enter:()=>void,disabled:boolean,prepare:boolean,setLocked:(busy:boolean)=>void
 }) {
   const [mode,setMode] = useState<Mode>('voice')
-  const [method,setMethod] = useState<'auto'|'review'|'quick'>('auto')
+  const [method,setMethod] = useState<'auto'|'review'>('auto')
   const [logs,setLogs] = useState<Record<Mode,Entry[]>>({voice:[],memory:[]})
   const log = logs[mode]
   const voice = mode==='voice'
-  const guided = voice && method!=='quick'
   const automatic = voice && method==='auto'
   const memoryStart = hasToday?'今天你在忙什么？':'最近你在琢磨什么？'
   const [draft,write] = useState(questions[0])
@@ -195,7 +160,6 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
   const [omitted,setOmitted] = useState<Quote[]>([])
   const [samples,setSamples] = useState<number[]>([])
   const use = plan ? initialSelection(plan,omitted) : []
-  const [offer,setOffer] = useState(false)
   const [notice,setNotice] = useState('')
   const [pending,setPending] = useState('')
   const [busy,setBusy] = useState(false)
@@ -207,11 +171,10 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
   const parent = log.at(-1)?.reply.context
   const {date,clock} = point
   const question = draft.trim()
-  const request = {date,clock,question,parent,mode,portraitId:snapshot.id,...(voice && offer?{offerExamples:true}:{})}
+  const request = {date,clock,question,parent,mode,portraitId:snapshot.id}
 
   function edit(value:string) {
     setPlan(null)
-    setOffer(false)
     setOmitted([])
     setSamples([])
     setNotice('')
@@ -252,7 +215,7 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
     return ()=>container.removeEventListener('toggle',reveal,true)
   },[])
   useEffect(()=>{
-    if(!open || !question || missing || guided) return
+    if(!open || !question || missing || automatic) return
     const controller = new AbortController()
     const {signal} = controller
     setPlan(null)
@@ -260,11 +223,9 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
     setNotice('')
     const timer = window.setTimeout(async()=>{
       try {
-        const result = await personal(request,signal)
+        const result = await personal(request,signal,voice?{action:'profile_preview'}:undefined)
         if(signal.aborted) return
-        if(result.kind==='preview') {
-          setPlan(result)
-        } else if(result.kind==='insufficient_style') setNotice('未找到相关记忆，近 90 天可用短句也不足 '+result.minimum+' 条。')
+        if(result.kind==='preview') setPlan(result)
         else setNotice('截至这一刻，没有找到能回答这个问题的可用原话。没有调用模型。')
       } catch(e) {
         if(!signal.aborted) setNotice(personalError(e))
@@ -273,38 +234,33 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
       }
     },300)
     return ()=>{controller.abort();clearTimeout(timer)}
-  },[open,date,clock,question,parent,retry,mode,voice,offer,guided])
+  },[open,date,clock,question,parent,retry,mode,voice,automatic,snapshot.id])
   useEffect(()=>{
     if(!open) return
     const container=panel.current
     if(!container) return
-    const samplesButton = plan && offer && container.querySelector<HTMLElement>('.tc-offer')
     const target = container.querySelector<HTMLElement>('.tc-selection') ??
       container.querySelector<HTMLElement>('.tc-entry:last-of-type')
     if(automatic && busy) container.scrollTop = container.scrollHeight
-    else if(samplesButton) container.scrollTop = samplesButton.offsetTop - 10
     else if(!log.length && voice) container.scrollTop = 0
     else if(target) container.scrollTop = target.offsetTop - 10
     else container.scrollTop = 0
-  },[open,log,plan,voice,offer,automatic,busy])
+  },[open,log,plan,voice,automatic,busy])
 
   async function send() {
-    if((!plan && !guided) || (plan && plan.mode!==mode) || (plan?.required&&!use.length) || busy || sending.current || !question) return
+    if((!plan && !automatic) || (plan && plan.mode!==mode) || (plan?.required&&!use.length) || busy || sending.current || !question) return
     const controller = new AbortController()
     sending.current = controller
     setBusy(true)
     setLocked(true)
     setNotice('')
     try {
-      const result = await personal(request,controller.signal,automatic?{action:'answer'}:plan?
-        {preview:plan.preview,use,...(guided?{action:'compose' as const}:{}),...(offer?{useExamples:samples}:{})}:
-        {action:'explore'})
+      const result = await personal(request,controller.signal,voice?
+        (plan?{action:'profile',preview:plan.preview,use,useExamples:samples}:{action:'profile'}):
+        {preview:plan!.preview,use})
       if(controller.signal.aborted) return
-      if(result.kind==='preview') {
-        setPlan(result)
-      } else if(result.kind==='model') {
-        const entry = {question,reply:result,voice:(plan?.mode==='voice'?plan.style:result.style) ?? undefined,
-          examples:plan?.examples.filter((_,i)=>samples.includes(i)) ?? []}
+      if(result.kind==='model') {
+        const entry = {question,reply:result}
         setLogs(items=>({...items,[mode]:[...items[mode],entry]}))
         edit('')
       } else if(result.kind==='no_match') setNotice('这个时间范围里没有找到可用线索。')
@@ -325,13 +281,13 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
     <button className="tc-enter row" disabled={disabled} onClick={()=>void enter()}>
       <MessageCircle size={17}/>{prepare?'生成画像并开始聊天':logs.voice.length||logs.memory.length?'继续和这一天的我聊聊':'和这一天的我聊聊'}<ArrowUpRight size={16}/>
     </button>
-    <span>{recipient} · {label} · {missing?'待配置密钥':prepare?'建画像调用 1 次':snapshot.generated?'沿用这份画像':'可让模型探索记忆'}</span>
+    <span>{recipient} · {label} · {missing?'待配置密钥':prepare?'建画像 1 次，此后每轮 1 次':'每轮 1 次调用'}</span>
     <dialog ref={dialog} aria-label="和这一天的我聊聊" className="tc-window" onCancel={event=>{event.preventDefault();setOpen(false)}}>
       <div className="tc-shell">
         <div className="tc-head row between">
           <div>
             <h2>{human(date)}的我</h2>
-            <p>记忆截至 {clock || '23:59'} · 北京时间　{recipient} · {label}</p>
+            <p>记忆截至 {clock || '23:59'} · 北京时间　{recipient} · {label} · Profile + RAG</p>
           </div>
           <div className="row">
             {!!log.length && <button title="重新聊" aria-label="重新聊" className="icon" disabled={busy} onClick={reset}><RotateCcw size={16}/></button>}
@@ -346,41 +302,28 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
           {!!snapshot.notes.length && <div className="tc-dated"><ProfileSummary value={snapshot}/></div>}
           {!log.length && !(voice && plan) && !(automatic && busy) && <div className="tc-start">
             <p>{voice?'从那时的我聊起':'问问那时的自己'}</p>
-            <span>{automatic?'问过去的事会根据画像找记忆，回信下方可以查看原话。分享新消息或打个招呼时，会顺着上文聊。':
-              guided?'模型会根据画像找记忆。你可以逐条选择发给模型的原话。':
+            <span>{voice?'我会带着当时的画像来读你的问题。你可以问我在忙什么、为什么犹豫，或是给我一个当时没遇过的选择。':
               '先在本机查找原话。只有点发送才会调用模型。'}切换时间会清空对话。</span>
           </div>}
-          {log.map(({question:q,reply,voice:style,examples},i)=><article className="tc-entry" key={reply.context}>
+          {log.map(({question:q,reply},i)=><article className="tc-entry" key={reply.context}>
             <p className="tc-question">{q}</p>
-            <div className="row tc-byline"><Feather size={15}/>{date} 的我 · {reply.dialogueOnly?'回应来信':reply.excerptsOnly?'原话摘录':reply.sources.length?'结合记忆':'情境拟写'}</div>
+            <div className="row tc-byline"><Feather size={15}/>{date} 的我 · {reply.excerptsOnly?'原话摘录':reply.sources.length?'结合记忆':'回应来信'}</div>
             {reply.excerptsOnly ? reply.sources.map((record,j)=><RecordText key={j} record={record}/>) :
               <p className="tc-body">{reply.body}</p>}
-            {!reply.excerptsOnly && !!reply.sources.length && <Citations reply={reply}/>}
-            {reply.profile && <Portrait items={reply.profile}/>}
-            {reply.exploration && <SearchSteps search={reply.exploration}/>}
-            {reply.evidence && <details>
-              <summary>发给模型的 {reply.evidence.length} 条原话{reply.exploration?.added ?
-                `（首轮 ${reply.evidence.length-reply.exploration.added}，补查 ${reply.exploration.added}）` : ''}</summary>
-              {reply.evidence.map((record,j)=><RecordText key={j} record={record}/>)}
-            </details>}
-            {style && <details><summary>查看风格依据</summary><VoiceCard style={style}/>
-              {!!examples.length && <><p>本轮发送的 {examples.length} 条参考样例</p>
-                {examples.map((record,j)=><RecordText key={j} record={record}/>)}</>}
-            </details>}
-            {i===log.length-1 && <p className="tc-verify">{reply.dialogueOnly?'这轮只回应了你的来信，没有引用历史原话。':
-              reply.excerptsOnly?'拟写中的部分细节缺少依据，已改为展示原话。':
-              reply.sources.length?'回信由模型拟写，细节请对照原话。':'这轮没有引用记忆，回答只是一种推测。'}</p>}
+            {reply.mode==='voice' ? <>
+              <RagEvidence reply={reply}/>
+              <Background items={reply.background}/>
+              <StyleExamples reply={reply}/>
+            </> : !reply.excerptsOnly && <Citations reply={reply}/>}
+            {i===log.length-1 && <p className="tc-verify">{reply.excerptsOnly?
+              '拟写中的部分细节缺少依据，已改为展示原话。':
+              reply.sources.length?'引用由模型选出，具体细节请对照原话。':'这轮没有引用历史原话。'}</p>}
           </article>)}
           {automatic && busy && <article className="tc-entry">
             <p className="tc-question">{question}</p>
             <div className="row tc-byline" role="status"><Feather size={15}/>正在读你的来信…</div>
           </article>}
-          {guided && !automatic && !plan && question && !!log.length && <ConversationPreview log={log} count={Math.min(4,log.length)}/>}
-          {plan && <Selection {...{plan,use,samples,log,offer,busy}} onOffer={()=>{
-            setPlan(null)
-            setSamples([])
-            setOffer(on=>!on)
-          }} toggle={i=>{
+          {plan && <Selection {...{plan,use,samples,log,busy}} toggle={i=>{
             if(!busy) setOmitted(plan.records.filter((_,n)=>n===i ? use.includes(n) : !use.includes(n)))
           }} toggleSample={i=>{
             if(!busy) setSamples(items=>items.includes(i)?items.filter(n=>n!==i):[...items,i])
@@ -394,34 +337,27 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
                 onClick={()=>changeMethod('auto')}><Compass size={14}/>自动回信</button>
               <button type="button" disabled={busy} aria-pressed={method==='review'}
                 onClick={()=>changeMethod('review')}>逐条确认</button>
-              <button type="button" disabled={busy} aria-pressed={method==='quick'}
-                onClick={()=>changeMethod('quick')}>本机快查</button>
-              <small>{guided?'每轮最多 4 次调用':'每轮 1 次调用'}</small>
+              <small>每轮 1 次调用</small>
             </div>}
-            {(pending||busy)&&!automatic&&<p role="status">{busy?(guided?(plan?'正在核对原话、整理画像和回信…':'模型正在选择搜索方向…'):'正在等那时的我回信…'):pending}</p>}
+            {(pending||busy)&&!automatic&&<p role="status">{busy?'正在等那时的我回信…':pending}</p>}
             {notice&&<p role="alert">{notice} <button onClick={()=>edit(draft)}>重试</button>{' '}
               <button onClick={()=>changeMode(voice?'memory':'voice',true)}>{voice?'转到查回忆':'转到问新问题'}</button></p>}
-            {!busy && !(guided && plan) && <div className="tc-options">
+            {!busy && <div className="tc-options">
               {suggestions.filter(text=>text!==question).map(text=>
                 <button key={text} title={text} type="button" onClick={()=>{edit(text);input.current?.focus()}}>
                   {labels[questions.indexOf(text)]??text}
                 </button>)}
             </div>}
-            {guided && question && !busy && <p className="tc-disclosure">{automatic?
-              '发送后，'+recipient+' 会收到时刻、来信'+(log.length?'和最近 '+Math.min(4,log.length)+' 轮问答':'')+
-                '，按需附上画像摘要和表达习惯。模型按问题决定检索量，每题最多发送 '+
-                (evidenceLimits.initial+evidenceLimits.additional)+' 条候选原话（首查 '+evidenceLimits.initial+
-                '，补查 '+evidenceLimits.additional+'）。可能产生费用。':plan?
-              '确认后将向 '+recipient+' 发送勾选的原话。'+(plan.exploration?.added?'取消勾选仅影响后续发送。':'如需补查，会先让你确认新原话。'):
-              '查找时向 '+recipient+' 发送时刻、来信'+(snapshot.notes.length?snapshot.generated?'、画像摘要':'、本机主题标签':'')+
-                (log.length?'和最近 '+Math.min(4,log.length)+' 轮问答':'')+'，可能产生费用。'}</p>}
+            {automatic && question && !busy && <p className="tc-disclosure">
+              发送时，{recipient} 会收到时刻、来信、画像摘要{log.length?'、最近 '+Math.min(4,log.length)+' 轮问答':''}，按需附上最多 {ragLimit} 条记忆、情境标签和 {styleLimit} 条真实表达样例。可逐条确认。可能产生费用。
+            </p>}
             <form className="row" onSubmit={e=>{e.preventDefault();void send()}}>
               <textarea ref={input} aria-label="给过去的我提问" placeholder={log.length?"接着聊，或者告诉我后来的事…":"写给那时的我…"} maxLength={500}
                 autoComplete="off" spellCheck={false} value={automatic&&busy?'':draft} rows={draft.length>29?3:2} disabled={busy}
                 onChange={e=>edit(e.target.value)}/>
-              <button type="submit" disabled={busy||!question||(!plan&&!guided)||(plan?.required&&!use.length)} className="tc-send">
-                {automatic?(busy?'回信中…':'发送'):guided?(plan?'核对并回信':'让模型找记忆'):'发送并回信'}
-                {automatic?null:guided?<small>{plan?use.length+' 条 · 最多 2 次调用':'1 次调用 · 不附原话'}</small>:plan && <small>
+              <button type="submit" disabled={busy||!question||(!plan&&!automatic)||(plan?.required&&!use.length)} className="tc-send">
+                {automatic?(busy?'回信中…':'发送'):'发送并回信'}
+                {!automatic && plan && <small>
                   {[use.length?use.length+' 条记忆':'',samples.length?samples.length+' 条样例':'',
                     plan.contextTurns?plan.contextTurns+' 轮上文':''].filter(Boolean).join(' · ')||(plan.required?'请勾选记忆':'不附原话')}
                 </small>}

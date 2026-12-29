@@ -49,12 +49,11 @@ def completion(model, messages, *, max_tokens=512):
 def personal_completion(model, messages):
     """Keep the fictional exhibit's response contract separate from private chat."""
     from . import grounding
-    if "原话" not in json.loads(messages[1]["content"]):
-        # No slots for citations when replying to news, laughter or a new scenario.
-        response_format = {"type":"json_schema","json_schema":{"name":"personal_dialogue","strict":True,
-            "schema":{"type":"object","properties":{"body":{"type":"string"}},
-                      "required":["body"],"additionalProperties":False}}}
-        return structured(model,messages,response_format=response_format,max_tokens=512)
+    packet = json.loads(messages[1]["content"])
+    if "检索原话" in packet:
+        return structured(model, messages, response_format=REPLY_FORMAT, max_tokens=896)
+    if "原话" not in packet:
+        raise ValueError("Missing personal evidence")
     return structured(model, messages, response_format=grounding.FORMAT, max_tokens=1600)
 
 

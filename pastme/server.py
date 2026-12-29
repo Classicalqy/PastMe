@@ -172,7 +172,7 @@ def main():
             from .personal import PersonalAgent
             from .semantic import open_local
             personal = PersonalAgent(book, partial(openai_api.personal_completion, config),
-                                     index_factory=open_local, explore=partial(openai_api.structured, config))
+                                     index_factory=open_local, portrait_model=partial(openai_api.structured, config))
             print("本机记忆检索 · " + ("BGE 语义与字词" if personal.index else "字词与话题"), flush=True)
         return serve(4177 if options.port is None else options.port,
                      handler(files, None, config, book, personal),

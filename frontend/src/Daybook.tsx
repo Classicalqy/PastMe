@@ -173,7 +173,7 @@ function Explorer({days}:{days:Counts}) {
           </nav>
         </div>
       </div>
-      <footer>ChatGPT 导出 · {all[0]} 至 {latest} · 共 {all.length} 天有发言<br/>日历标记覆盖整个导出范围，回顾和画像只读到所选时刻。</footer>
+      <footer>ChatGPT 导出 · {all[0]} 至 {latest} · 共 {all.length} 天有发言<br/>日历标记覆盖整个导出范围，回顾和检索只读到所选时刻。</footer>
     </main>
   </>
 }

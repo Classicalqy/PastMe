@@ -10,6 +10,7 @@ if not __package__:
 
 from pastme.daybook import open_book
 from pastme.personal import PersonalAgent
+from pastme.rag import LIMIT as CHAT_LIMIT
 from pastme.recall import MAX_RECORDS
 from pastme.semantic import open_local
 
@@ -22,14 +23,20 @@ def check(book, mode="memory", semantic=False):
     agent = PersonalAgent(book, offline, index_factory=open_local if semantic else None)
     if semantic and agent.index is None:
         raise ValueError("Local semantic index unavailable")
+    limit = CHAT_LIMIT if mode == "voice" else MAX_RECORDS
     totals = Counter()
     for day in book.days:
         midnight, full = None, None
         for clock in ("00:00", "12:00", None):
-            result = agent.query(dict(action="preview", mode=mode, date=day, clock=clock, question="今天你在忙什么？"))
+            point = dict(date=day,clock=clock)
+            request = dict(point, action="preview", mode=mode, question="今天你在忙什么？")
+            if mode == "voice":
+                snapshot = agent.query(dict(point,action="portrait"))
+                request.update(action="profile_preview", portraitId=snapshot["id"])
+            result = agent.query(request)
             totals["queries"] += 1
             records = result.get("records", [])
-            if len(records) > MAX_RECORDS or any(r["date"] != day or r["at"] > (clock or "23:59") for r in records):
+            if len(records) > limit or any(r["date"] != day or r["at"] > (clock or "23:59") for r in records):
                 raise ValueError("A record falls outside the selected time")
             if clock == "00:00":
                 midnight = records

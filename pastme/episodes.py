@@ -169,26 +169,3 @@ def numbered(selected, groups):
         if len(refs)>1:
             result.append(refs)
     return result
-
-
-def extend(groups, eligible, hits, end, limit=2):
-    """Give high-ranked hits a beginning, a turning point or a later update."""
-    allowed = set(eligible)
-    ranks = {m:i for i,m in enumerate(hits)}
-    related = []
-    for group in groups:
-        rank = min((ranks[m] for m in group if m in ranks),default=None)
-        if rank is None:
-            continue
-        rows = [m for m in group if m in allowed and m.stamp<end]
-        if len(rows)>1:
-            related.append((rank,rows))
-    additions = []
-    for _, rows in sorted(related,key=lambda pair:pair[0]):
-        for m in (rows[-1], rows[0], pending(rows,end)):
-            if m and m not in ranks and m not in additions:
-                additions.append(m)
-                break
-        if len(additions)>=limit:
-            break
-    return tuple(additions)

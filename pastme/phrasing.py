@@ -2,8 +2,7 @@
 
 import re
 
-from .perspective import CHOICE, REJECT, REPORTED, STANCE, UNCERTAIN, UNSURE, topics
-from .retrieval import terms
+from .perspective import CHOICE, REPORTED, UNSURE
 
 
 LIMIT = 5
@@ -98,38 +97,3 @@ def select(sample, question):
 def suitable(row):
     return (4 <= len(row.text) <= CHARS and not DIRECTIVE.search(row.text)
             and not REPORTED.search(row.text))
-
-
-def choice_example(history, question):
-    """A concrete stance outside the fixed criteria can still be reviewed."""
-    labels, words = topics(question), terms(question)
-    hits = []
-    for row, tags in history:
-        text = row.text
-        if (not suitable(row) or UNCERTAIN.search(text)
-                or not (STANCE.search(text) or REJECT.search(text))):
-            continue
-        overlap = max((len(w) for w in words.intersection(terms(text))), default=0)
-        match = bool(labels.intersection(tags))
-        if match or overlap >= 3:
-            hits.append(((match, overlap, row.stamp), row))
-    return max(hits, key=lambda h: h[0])[1] if hits else None
-
-
-def proposed(history, question, choices, state, patterns):
-    """Raw, unchecked suggestions for the opt-in local preview only."""
-    items = []
-    seen = set()
-
-    def add(row, purpose):
-        if row and suitable(row) and row.text not in seen and len(items) < LIMIT:
-            items.append(dict(date=row.day, at=row.stamp.strftime("%H:%M"), text=row.text,
-                              partial=False, purpose=purpose))
-            seen.add(row.text)
-
-    add(choices[0][1] if choices else choice_example(history, question), "取舍依据")
-    if state:
-        add(state[0].row, "近期" + state[0].kind)
-    for pattern, row in patterns:
-        add(row, "语气 · " + pattern["scene"])
-    return items

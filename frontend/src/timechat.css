@@ -12,23 +12,17 @@
 .tc-modes { display:flex; flex:none; margin:12px 24px 0; padding:3px; border-radius:10px; background:#f1ece2 }
 .tc-modes button { flex:1; padding:7px; color:var(--soft); font-size:14px; border-radius:8px }
 .tc-modes button[aria-pressed=true] { background:var(--sheet); color:var(--rust); box-shadow:0 1px 4px #50331c1c; font-weight:600 }
-.tc-voice { font-size:14px; line-height:1.65; color:var(--ink) }
-.tc-voice .row span,.tc-voice small { color:var(--soft); font-size:12px }
-.tc-voice h3 { margin:12px 0 4px; font:600 14px/1.5 var(--serif); color:var(--ink) }
-.tc-voice details p+p { margin-top:5px }
-.tc-hints,.tc-state,.tc-habit { margin-top:7px }
-.tc-state span { display:inline-block; font-size:12px; background:#f4e9da; color:var(--rust); border-radius:4px; padding:1px 6px; margin-right:8px }
-.tc-state small { white-space:nowrap }
-.tc-habit { color:var(--soft); font-size:13px }
-.tc-pattern { display:flex; align-items:baseline; gap:10px; font-size:14px; color:var(--ink); overflow-wrap:anywhere }
-.tc-pattern small { flex:none }
-.tc-offer { font-size:13px; color:var(--rust); padding:7px 0; margin-bottom:6px; border-top:1px solid var(--line); text-align:left; width:100% }
-.tc-offer:hover { text-decoration:underline }
 .tc-examples,.tc-context { font-size:13px; color:var(--soft); margin-bottom:10px }
+.tc-examples>strong { display:block; margin:15px 0 4px; color:var(--ink) }
+.tc-reactions>div { margin:8px 0 10px; background:#faf5ed; border-radius:8px; padding:9px 14px }
+.tc-reactions strong { color:var(--rust); font-weight:500 }
+.tc-background>div { margin:6px 0; padding:8px 12px; border-left:2px solid #d9baa1; background:#faf5ed }
+.tc-background small { color:var(--soft); font-size:11px }
+.tc-background>div p { margin-top:4px; font-size:14px; color:var(--ink); line-height:1.6; overflow-wrap:anywhere }
+.tc-entry .tc-reactions .tc-quote { background:none; margin:3px 0 0; padding:0; border:none }
 .tc-context div { margin:5px 0 9px; padding-left:12px; border-left:2px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere }
 .tc-context div p+p { color:var(--ink); margin-top:4px }
 .tc-selection label small { color:var(--rust); font-size:12px }
-.tc-entry .tc-voice { margin-top:5px; padding:11px 15px; background:#faf5ed; border-radius:9px }
 .tc-flow { position:relative; flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:20px 26px }
 .tc-start p { font:600 19px/1.6 var(--serif) }
 .tc-start { margin-bottom:17px }
@@ -42,14 +36,6 @@
 .tc-statements span,.tc-statements small { font-size:12px; color:var(--rust) }
 .tc-statements span { display:inline-block; padding-inline:6px; margin-right:7px; background:#f4e9da; border-radius:4px }
 .tc-verify { margin-top:6px }
-.tc-search>div,.tc-portrait>div { background:#f9f3e9; padding:10px 14px; border-radius:9px; margin:6px 0; overflow-wrap:anywhere; line-height:1.7 }
-.tc-search>div p { font-size:13px; color:var(--ink); margin-top:4px }
-.tc-search>div span,.tc-portrait h3 span { color:var(--rust); font:400 12px/1.7 var(--sans,system-ui); margin-right:10px }
-.tc-portrait section { padding-top:9px; margin-top:9px; border-top:1px solid var(--line) }
-.tc-portrait section>p { color:var(--ink); font-size:14px }
-.tc-portrait h3 { font:600 16px/1.8 var(--serif); color:var(--ink) }
-.tc-portrait h3 span { margin-left:9px; white-space:nowrap }
-.tc-portrait section summary { font-size:12px }
 .tc-entry+.tc-context { margin-top:16px }
 .tc-method { display:flex; align-items:center; gap:4px; margin:0 0 10px }
 .tc-method button { display:inline-flex; gap:5px; align-items:center; padding:5px 9px; border-radius:6px; color:var(--soft); font-size:13px }

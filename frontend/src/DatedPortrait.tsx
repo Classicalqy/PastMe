@@ -159,7 +159,7 @@ export function DatedPortrait({state,model,missing,locked}:{
             old.includes(i)?old.filter(n=>n!==i):[...old,i])}/>
           <span><time>{s.records[i].date}　{s.records[i].at}</time>{s.records[i].text}{s.records[i].partial?'…':''}</span>
         </label>)}</div>
-        <p>生成时会将时刻和勾选的原话发给 {recipient}。画像摘要用于后续检索。更换或清除画像会开启新对话。</p>
+        <p>生成时会将时刻和勾选的原话发给 {recipient}。重新生成或清除画像会重置当前时刻的对话。</p>
         <div className="dp-tools row between">
           <button disabled={disabled||!use.length} className="dp-build" onClick={async()=>{
             if(await run('build')) setEdit(false)
@@ -172,7 +172,7 @@ export function DatedPortrait({state,model,missing,locked}:{
       {!missing && !s.generated && <label className="dp-auto">
         <input type="checkbox" checked={auto} disabled={disabled} onChange={e=>setAuto(e.target.checked)}/>
         <span>开始聊天时自动生成完整画像
-          <small>{auto?'将所选 '+use.length+' 条原话和时刻发给 '+recipient+'，调用 '+model+' 1 次。此后的检索会使用画像摘要。':
+          <small>{auto?'将所选 '+use.length+' 条原话和时刻发给 '+recipient+'，调用 '+model+' 1 次。后续检索和回信会使用画像摘要。':
             '仅使用本机整理的主题和线索，随时可以单独生成。'}</small>
         </span>
       </label>}

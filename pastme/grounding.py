@@ -96,7 +96,7 @@ class Statement:
         return {"kind":self.kind,"text":self.text,"refs":[sources.index(m) for m in self.sources]}
 
 
-def verify(data, selected, cutoff, blocked, *, imagined):
+def verify(data, selected, cutoff, blocked):
     """Assemble only independently supported parts. Never expose failed text to later turns."""
     if not isinstance(data,dict) or data.keys()!={"parts"} or not isinstance(data["parts"],list) or len(data["parts"])>10:
         raise InvalidReply("Invalid statements")
@@ -106,7 +106,7 @@ def verify(data, selected, cutoff, blocked, *, imagined):
             raise InvalidReply("Invalid statement")
         kind, text, evidence = part["kind"],part["text"],part["evidence"]
         if (kind not in KINDS or not isinstance(text,str) or not text.strip() or len(text)>600 or
-                not isinstance(evidence,list) or len(evidence)>3 or (imagined and evidence)):
+                not isinstance(evidence,list) or len(evidence)>3):
             raise InvalidReply("Invalid statement")
         rows = []
         matched = True
@@ -146,7 +146,7 @@ def verify(data, selected, cutoff, blocked, *, imagined):
             valid[-1] = replace(valid[-1],text=valid[-1].text+"。")
         valid.append(Statement(kind,text,sources))
     sources = tuple(dict.fromkeys(m for p in valid for m in p.sources))
-    if not imagined and not sources:
+    if not sources:
         # Expose vetted originals, never a plausible but unsupported paraphrase.
         return (),tuple(dict.fromkeys(fallback))[:3]
     body = "".join(p.text for p in valid)

@@ -37,7 +37,7 @@ def check(book, dates, live=False, config=None):
     agent = PersonalAgent(book, partial(openai_api.personal_completion, config) if live else offline)
     archive = [normalize(r.text) for r, _, _ in book.rows]
     report = ["# Past Me · 新问题试聊", "",
-              f"模型为 {model}。首题比较所选时点，第二题只比较首尾。每次均为独立首轮，未发送历史原话。",
+              f"模型为 {model}。首题比较所选时点，第二题只比较首尾。每次均为独立首轮，使用本机画像，不附记忆原话或表达样例。",
               "仅检查忽略标点和空白后的整句包含关系，不能排除语义相近的旧问题。回复均为风格拟写。",
               "样本量、措辞和角色回答仅供本地核对，请勿原样公开。"]
     jobs = []
@@ -45,16 +45,13 @@ def check(book, dates, live=False, config=None):
         if any(normalize(q) in text for text in archive):
             raise ValueError("A prompt is already in this export")
         for d in dates if i == 0 else sorted({dates[0],dates[-1]}):
-            base = dict(date=d, mode="voice", question=q)
-            v = agent.query(dict(base, action="preview"))
-            if v["kind"] != "preview" or v["required"] or v["examples"] or v["mode"] != "voice":
-                raise ValueError("No valid style-only preview")
-            if any("□" not in p["pattern"] for p in v["style"]["patterns"]):
-                raise ValueError("Expected masked phrases")
-            jobs.append((base,v))
+            snapshot = agent.query(dict(date=d, action="portrait"))
+            base = dict(date=d, mode="voice", question=q, portraitId=snapshot["id"])
+            preview = agent.query(dict(base, action="profile_preview"))
+            if preview["kind"] != "preview" or preview["required"] or preview["engine"] != "profile":
+                raise ValueError("No valid profile preview")
+            jobs.append((base,preview))
     print(f"{len(QUESTIONS)} unseen prompts, {len(jobs)} previews, 0 historical excerpts selected", flush=True)
-    for key in ("preferences", "habits", "state", "patterns"):
-        print(f"{key}: {sum(bool(v['style'][key]) for _,v in jobs)}/{len(jobs)} previews", flush=True)
     if not live:
         return
     dest = ROOT / "private/reports/voice-trial"
@@ -63,29 +60,16 @@ def check(book, dates, live=False, config=None):
     with path.open("x",encoding="utf8") as report_file:
         report_file.write("\n".join(report)+"\n")
         for base, v in jobs:
-            style = v["style"]
             report_file.write(f"\n## {base['date']} · {base['question']}\n\n")
-            tags = "、".join(t["name"] + f"（{t['count']} 条）" for t in style["thinking"])
-            report_file.write(f"近 {style['days']} 天共 {style['sample']} 条短句，"
-                              f"{style['followups']} 条追问，中位长度 {style['median']} 字。"
-                              f"按{style['basis']}统计的思考线索为{tags or '样本不足'}。\n\n")
-            report_file.write("联想题材为"+("、".join(style["associations"]) or "无")+"。"
-                              +"。".join(style["speaking"])+"。\n\n")
-            for p in style["preferences"]:
-                report_file.write(f"- {p['topic']} · {p['condition']}{p['cue']}，"
-                                  f"{p['count']} 段对话支持，另有 {p['counter']} 段不同选择。\n")
-            for habit in style["habits"]:
-                report_file.write(f"- {habit['cue']} · {habit['count']} 段对话。\n")
-            for moment in style["state"]:
-                report_file.write(f"- {moment['kind']} · {moment['focus'] or moment['topic']}。\n")
-            report_file.write("\n脱敏句式　"+("　".join(p["pattern"] for p in style["patterns"]) or "无")+"\n\n")
             try:
-                result = agent.query(dict(base,action="send",preview=v["preview"],use=[]))
-                if result["kind"] != "model" or result["mode"] != "voice" or result["sources"]:
+                result = agent.query(dict(base,action="profile",preview=v["preview"],use=[],useExamples=[]))
+                if result["kind"] != "model" or result["mode"] != "voice" or result["sources"] or result["evidence"] or result["examples"]:
                     raise InvalidReply
             except (ProviderError, InvalidReply) as error:
                 report_file.write(f"此题未完成，错误为 {getattr(error,'code','invalid_reply')}。\n")
                 raise
+            for cue in result["background"]:
+                report_file.write(f"- {cue['topic']}　{cue['detail']}\n")
             report_file.write("> "+result["body"].replace("\n","\n> ")+"\n")
             report_file.flush()
             print(f"Completed {base['date']}",flush=True)

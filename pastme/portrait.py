@@ -3,11 +3,12 @@
 from collections import Counter, OrderedDict, defaultdict
 from dataclasses import dataclass, replace
 from datetime import timedelta
+import json
 import re
 import secrets
 from threading import Lock
 
-from . import episodes, exploration as ex, grounding, recall
+from . import episodes, grounding, recall
 from .agent import InvalidReply
 from .cloud import ProviderError
 from .daybook import MATCH
@@ -46,15 +47,72 @@ INSTRUCTIONS = f"""请在没有任何特定问题的情况下，重建截至指�
 另整理两种可复核的联系，证据不够请留空。
 events 是同一件事的连续经历。给出带有原话中具体对象的简短标题 topic（20 字以内），按时间引用 2 到 6 条不同的原话 refs，尽可能包括起点、困惑、尝试及最新进展。优先近期有进展、跨日期的事。「可能关联」只是本机检索提示，可拆开，也可自行发现联系。同词、同时或同一领域不能证明是同一件事。open 是其中一条近期真实疑问或阻碍的编号。若已解决、并非本人关心或没有具体疑问，填 0。
 choices 从不同对话找出反复出现的判断和取舍，每项只说一种情境。dimension 选最贴切的维度，when 写具体适用条件（30 字内），criterion 用原话里的关键词描述当时看重的东西和如何选（55 字内）。refs 必须来自至少两段独立对话，不能用被代写材料、一时发问或指令揣测人格。主动寻找例外或变化，counter 只列真正体现相反选择或修正的原话编号，找不到就留空。不能诊断性格或强加标签。"""
-NOTES = dict(ex._array(ex._object(area={"type":"string","enum":list(AREAS)}, topic=ex.TEXT,
-                         detail=ex.TEXT, kind={"type":"string","enum":list(ex.KINDS)},
-                         refs=dict(ex._array(ex.NUMBER),minItems=1,maxItems=3))),maxItems=MAX_NOTES)
-EVENTS = dict(ex._array(ex._object(topic=ex.TEXT, refs=dict(ex._array(ex.NUMBER),minItems=2,maxItems=6),
-                                   open=ex.NUMBER)),maxItems=8)
-CHOICES = dict(ex._array(ex._object(dimension={"type":"string","enum":list(DIMENSIONS)},
-                                    when=ex.TEXT,criterion=ex.TEXT,
-                                    refs=dict(ex._array(ex.NUMBER),minItems=2,maxItems=3),
-                                    counter=dict(ex._array(ex.NUMBER),maxItems=2))),maxItems=7)
+def _object(**fields):
+    return {"type":"object", "properties":fields, "required":list(fields), "additionalProperties":False}
+
+
+def _array(items):
+    return {"type":"array", "items":items}
+
+
+TEXT = {"type":"string"}
+NUMBER = {"type":"integer"}
+KINDS = ("明确表达", "提问线索", "可能的倾向")
+NOTES = dict(_array(_object(area={"type":"string","enum":list(AREAS)}, topic=TEXT,
+                         detail=TEXT, kind={"type":"string","enum":list(KINDS)},
+                         refs=dict(_array(NUMBER),minItems=1,maxItems=3))),maxItems=MAX_NOTES)
+EVENTS = dict(_array(_object(topic=TEXT, refs=dict(_array(NUMBER),minItems=2,maxItems=6),
+                                   open=NUMBER)),maxItems=8)
+CHOICES = dict(_array(_object(dimension={"type":"string","enum":list(DIMENSIONS)},
+                                    when=TEXT,criterion=TEXT,
+                                    refs=dict(_array(NUMBER),minItems=2,maxItems=3),
+                                    counter=dict(_array(NUMBER),maxItems=2))),maxItems=7)
+
+
+def _text(value, length, blocked):
+    if not isinstance(value, str) or not 1 <= len(value.strip()) <= length or blocked(value) or "□" in value:
+        raise InvalidReply("Invalid portrait text")
+    return value.strip()
+
+
+def numbered_quotes(selected):
+    groups = {}
+    return [dict(m.public(), 编号=i, 对话组=groups.setdefault(m.chat, len(groups)+1))
+            for i,m in enumerate(selected, 1)]
+
+
+def check_evidence(row, selected, cutoff, blocked):
+    refs = row["refs"]
+    if (not isinstance(refs, list) or not 1 <= len(refs) <= 3 or
+            any(type(i) is not int or not 1 <= i <= len(selected) for i in refs) or row["kind"] not in KINDS):
+        raise InvalidReply("Invalid evidence")
+    sources = tuple(selected[i-1] for i in dict.fromkeys(refs))
+    topic = _text(recall.citation_dates(row["topic"], sources), 32, blocked)
+    detail = _text(recall.citation_dates(row["detail"], sources), 160, blocked)
+    if (recall.mentions_detail(detail, sources) and recall.supports_dates(topic+" "+detail, sources, cutoff)
+            and grounding.supported(detail,sources)):
+        return topic,detail,row["kind"],sources
+    return None
+
+
+def _generate(generate, packet):
+    fields = _object(notes=NOTES, events=EVENTS, choices=CHOICES)
+    schema = {"type":"json_schema", "json_schema":{"name":"dated_portrait", "strict":True, "schema":fields}}
+    prompt = [{"role":"developer", "content":INSTRUCTIONS},
+              {"role":"user", "content":json.dumps(packet, ensure_ascii=False, separators=(",", ":"))}]
+    raw = generate(prompt, response_format=schema, max_tokens=8800)
+    try:
+        data = json.loads(raw)
+    except (ValueError, TypeError, RecursionError):
+        raise InvalidReply("Invalid portrait") from None
+    if not isinstance(data,dict):
+        raise InvalidReply("Invalid portrait")
+    # Older local adapters only return notes. The live schema requires all fields.
+    data.setdefault("events", [])
+    data.setdefault("choices", [])
+    if data.keys() != fields["properties"].keys() or any(not isinstance(v,list) for v in data.values()):
+        raise InvalidReply("Invalid portrait")
+    return data
 
 
 @dataclass(frozen=True)
@@ -73,9 +131,6 @@ class Choice:
         return {"方面":self.dimension,"条件":self.when,"可能的取舍":self.criterion,
                 "有例外":bool(self.counter),"最近依据":max(m.date for m in self.sources)}
 
-    def priority(self):
-        return self.sources
-
 
 def _refs(values, selected, low, high):
     if (not isinstance(values,list) or not low<=len(values)<=high or
@@ -91,7 +146,7 @@ def _connections(result, selected, cutoff, blocked):
             continue
         try:
             sources = _refs(row["refs"],selected,2,6)
-            topic = ex._text(row["topic"],32,blocked)
+            topic = _text(row["topic"],32,blocked)
         except InvalidReply:
             continue
         q = row["open"]
@@ -111,8 +166,8 @@ def _connections(result, selected, cutoff, blocked):
         try:
             support = _refs(row["refs"],selected,2,3)
             counter = _refs(row["counter"],selected,0,2)
-            when = ex._text(row["when"],48,blocked)
-            criterion = ex._text(row["criterion"],90,blocked)
+            when = _text(row["when"],48,blocked)
+            criterion = _text(row["criterion"],90,blocked)
         except InvalidReply:
             continue
         if (row["dimension"] not in DIMENSIONS or set(support)&set(counter) or
@@ -271,7 +326,7 @@ class Snapshot:
         for area in dict.fromkeys(a for a,_ in sample):
             rows = tuple(m for a,m in sample if a==area)
             topics = Counter(t for m in rows for t in sorted(m.labels & LABELS))
-            # Local planner hints use only fixed labels. No raw text leaves the
+            # Local portrait summaries use only fixed labels. No raw text leaves the
             # computer before the user chooses a cloud action.
             topic = "、".join(t for t,_ in topics.most_common(3)) or area
             notes.append(Note(area, topic, f"有 {len(rows)} 条代表性记录可查", "本机归类", rows))
@@ -296,12 +351,11 @@ class Snapshot:
 
     def build(self, generate, use, cutoff, blocked):
         selected = tuple(self.records[i] for i in use)
-        packet = {"截至":cutoff.strftime("%Y-%m-%d %H:%M UTC+8"), "原话":ex.numbered_quotes(selected)}
+        packet = {"截至":cutoff.strftime("%Y-%m-%d %H:%M UTC+8"), "原话":numbered_quotes(selected)}
         grouped = episodes.numbered(selected,self.threads)
         if grouped:
             packet["可能关联"] = grouped
-        result = ex._ask(generate, "dated_portrait", INSTRUCTIONS, packet, max_tokens=8800, notes=NOTES,
-                         extensions={"events":EVENTS,"choices":CHOICES})
+        result = _generate(generate, packet)
         notes = []
         invalid = False
         for item in result["notes"]:
@@ -315,7 +369,7 @@ class Snapshot:
                 invalid = True
                 continue
             try:
-                evidence = ex.check_evidence(item, selected, cutoff, blocked)
+                evidence = check_evidence(item, selected, cutoff, blocked)
             except InvalidReply:
                 invalid = True
                 continue
@@ -343,20 +397,6 @@ class Snapshot:
         return replace(self, version=secrets.token_urlsafe(24), notes=(), events=(), choices=(),excluded=(), discarded=0)
 
 
-def anchors(notes, focus, limit):
-    """Bring the model's chosen claims back to their original, reviewable sources."""
-    picked = [notes[i-1] for i in focus]
-    # Skip an oversized choice rather than pinning just one side of it.
-    picked = [n for n in picked if not isinstance(n,Choice) or len(n.sources)<=limit]
-    rows = [n.sources if isinstance(n,Note) else n.priority() for n in picked]
-    # Never separate a decision rule from its exceptions.
-    choices = [n for n in picked if isinstance(n,Choice)]
-    if choices:
-        return tuple(dict.fromkeys(choices[0].sources+tuple(row[0] for row in rows)))[:min(6,limit)]
-    items = (group[pos] for pos in range(3) for group in rows if len(group)>pos)
-    return tuple(dict.fromkeys(items))[:min(3,limit)]
-
-
 def attach(packet,snapshot,selected):
     notes = snapshot.available(selected)
     if notes:
@@ -372,7 +412,7 @@ def attach(packet,snapshot,selected):
 
 
 def matching(notes, question):
-    """Local fallback for quick and strict search. Only raise existing matches."""
+    """Local hints for strict recall. Only raise existing matches."""
     query = recall._keywords(question)
     labels = recall.perspective.topics(question)
     def matches(n):

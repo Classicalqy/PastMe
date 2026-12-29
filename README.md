@@ -39,7 +39,7 @@ flowchart TD
 ```
 
 1. **划定时间范围。** 按北京时间（UTC+8）读取当前对话分支中有时间戳的用户文字，去重并过滤部分敏感内容。选到 15:30 就包含这一分钟，全天截至 23:59。之后的记录不参与这次回答。
-2. **建立画像。** 本机按时间、对话和具体用词寻找相关经历，从近 30 天、此前 150 天和更早的记录中选出最多 384 条原话。可以先勾选要发送的原话，也可以关闭自动生成，只用本机归类。默认第一次点击「生成画像并开始聊天」时，Luna 用一次请求整理最多 32 个要点、8 组经历和 7 项有条件的取舍。缺少佐证的部分会留空。
+2. **建立画像。** 本机按时间、对话和具体用词寻找相关经历，从近 30 天、此前 150 天和更早的记录中选出最多 384 条原话。可以先勾选要发送的原话，也可以只用本机归类。用模型生成时，一次请求整理最多 32 个要点、8 组经历和 7 项有条件的取舍。缺少佐证的部分会留空。
 3. **按问题决定检索量。** 核实一个细节时，模型可以只查几条原话。回顾一学期的课程、比较不同阶段的研究方向时，可以多查。首查最多 48 条，包含画像依据、上轮线索和相邻上下文。读过原话后，模型判断还缺什么，证据够了就停，必要时补查一次，最多新增 16 条。每题合计最多 64 条候选原话。本机可在画像样本以外检索，优先保留切题、较新的记录。实际找到的条数可能少于模型设定的上限。
 4. **核对回信。** 有记忆依据的回信按事实、推测、回应和追问分段。服务端核对引用编号、原文片段和日期，检查课表、数字、计划与完成状态等容易出错的细节。未通过检查的段落会被略去，必要时只展示原话。展开「引用原话」可以逐段核对。
 5. **接着聊。** 最多带入最近 4 轮问答。「能多说一些吗」沿用最近的实质问题。过去的你也可能追问一个当时的疑惑。系统会在当前会话里跟踪问过和答过的问题，避免反复追问。你带来的新消息只用于接话，不会写回过去的画像。
@@ -73,8 +73,8 @@ Windows PowerShell 下可用 `py -3.11 -m venv .venv` 和 `.\.venv\Scripts\Activ
 | --- | --- | --- | --- |
 | 离线演示 | 直接打开文件 | `frontend/dist/PastMe.html` | 无，使用预写回复 |
 | 本机记忆日历 | `python -m pastme.server --calendar` | [本机 4177](http://127.0.0.1:4177/) | ChatGPT 导出 |
-| 和过去的自己聊天 | `python -m pastme.server --personal` | [本机 4177](http://127.0.0.1:4177/) | ChatGPT 导出、OpenAI API 密钥 |
-| 用虚构记忆测试模型 | `python -m pastme.server` | [本机 4176](http://127.0.0.1:4176/) | OpenAI API 密钥 |
+| 和过去的自己聊天 | `python -m pastme.server --personal` | [本机 4177](http://127.0.0.1:4177/) | ChatGPT 导出、模型接口 |
+| 用虚构记忆测试模型 | `python -m pastme.server` | [本机 4176](http://127.0.0.1:4176/) | 模型接口 |
 
 ### 导入自己的记录
 
@@ -94,7 +94,7 @@ python -m pastme.server --calendar
 
 ### 开启个人对话
 
-在 [OpenAI API Keys](https://platform.openai.com/api-keys) 创建密钥。用本机编辑器新建 `private/openai.env`，写入一行 `OPENAI_API_KEY=` 并在等号后填入密钥。如果已设置同名环境变量，服务优先读取环境变量。
+默认使用 OpenAI 的 `gpt-6-luna`。在 [OpenAI API Keys](https://platform.openai.com/api-keys) 创建密钥，用本机编辑器新建 `private/openai.env`，写入一行 `OPENAI_API_KEY=` 并在等号后填入密钥。已有配置可以直接沿用。使用 DeepSeek、通义千问或自定义地址时，直接按下节配置即可。
 
 如果正在运行日历服务，用 `Ctrl+C` 停止它，腾出 4177 端口。然后启动个人对话。
 
@@ -102,9 +102,36 @@ python -m pastme.server --calendar
 python -m pastme.server --personal
 ```
 
-打开 [Past Me](http://127.0.0.1:4177/)，选好时间，检查「那时的我」下的取样范围，点「生成画像并开始聊天」。试着问「最近我在忙什么？」，再点开引用核对。
+打开 [Past Me](http://127.0.0.1:4177/)，选好时间，确认页面显示的服务商和模型。可以在「那时的我」中挑选原话，或沿用本机画像。仅 OpenAI 的 `gpt-6-luna` 默认勾选「开始聊天时自动生成完整画像」。其他模型也能手动生成或勾选该选项。试着问「最近我在忙什么？」，再点开引用核对。端口被占用时可加 `--port 4180`。
 
-默认模型为 `gpt-6-luna`，可用 `--model gpt-6-sol` 切换。端口被占用时可加 `--port 4180`，以终端打印的地址为准。
+### 切换模型和服务商
+
+每次启动选定一个服务商和模型，画像、检索规划、证据复核和回信都使用同一配置。去掉命令中的 `--personal` 可以先用虚构记忆测试，不读取个人导出。
+
+| 服务商 | 本机密钥名 | 启动示例 |
+| --- | --- | --- |
+| [OpenAI](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) | `OPENAI_API_KEY` | `python -m pastme.server --personal --model gpt-5.4-mini` |
+| [DeepSeek](https://api-docs.deepseek.com/) | `DEEPSEEK_API_KEY` | `python -m pastme.server --personal --provider deepseek` |
+| [通义千问 · 阿里云百炼](https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope) | `DASHSCOPE_API_KEY` | `python -m pastme.server --personal --provider qwen` |
+| 自定义 Chat Completions 接口 | `PASTME_CUSTOM_API_KEY` | `python -m pastme.server --personal --provider custom` |
+
+OpenAI 密钥继续放在 `private/openai.env`。其他密钥和可选设置放在 `private/providers.env`。首次配置可以从仓库根目录复制空白模板。只编辑复制后的文件。
+
+```bash
+mkdir -p private
+cp -n .env.example private/providers.env
+```
+
+- **选择模型。** 启动时用 `--model` 填写账号可用的模型 ID。可以在 `private/providers.env` 设置 `PASTME_PROVIDER=deepseek` 等默认值，并分别配置 `OPENAI_MODEL`、`DEEPSEEK_MODEL`、`DASHSCOPE_MODEL` 或 `PASTME_CUSTOM_MODEL`。优先级依次是命令行、同名环境变量、本机配置文件、内置默认值。密钥只从环境变量或本机文件读取。
+- **切换服务。** 改完服务商、模型、地址或输出格式后重启服务并刷新页面。只更新文件中的密钥时刷新即可。服务不会改用其他供应商的密钥。可先运行 `python -m pastme.server --provider deepseek --check-config`，只检查本机配置，不调用 API，也不验证余额和权限。
+- **地区与地址。** DeepSeek 默认用 `deepseek-flash`。千问默认用北京地区的 `qwen-plus`，其他地区请将 `DASHSCOPE_BASE_URL` 设置为与密钥匹配的百炼兼容地址，支持工作空间域名。自定义接口必填 `PASTME_CUSTOM_BASE_URL` 和 `PASTME_CUSTOM_MODEL`，也可通过下面的启动参数指定。地址需包含所需的版本路径，服务会自动补全 `/chat/completions`。远程地址要求 HTTPS，禁止在地址中放密钥。仅本机回环地址可使用 HTTP 和免密模式。
+
+```bash
+python -m pastme.server --personal --provider custom \
+  --base-url https://gateway.example.com/v1 --model your-model-id
+```
+
+选用支持 Chat Completions 且能输出 JSON 的文本模型。OpenAI 默认用 [JSON Schema](https://developers.openai.com/api/docs/guides/structured-outputs)，[DeepSeek](https://api-docs.deepseek.com/guides/json_mode/) 和 [千问](https://www.alibabacloud.com/help/en/model-studio/qwen-structured-output) 以及自定义网关默认用 `json_object`。可选 `--response-format json_schema`、`json_object` 或 `prompt`。最后一种适合不接受 `response_format` 参数的接口，仍要求模型返回正确的 JSON 并通过本机校验。请先用虚构记忆验证兼容性。
 
 ### 可选的本机语义检索
 
@@ -121,7 +148,7 @@ python -m pastme.server --personal
 ## 数据与隐私
 
 - **仅在本机浏览**可用 `--calendar`，它不调用云端模型。服务仅监听 `127.0.0.1`。请勿把个人日历转发到公网。
-- **模型请求按用量计费。** 建画像时会向 OpenAI 发送所选时刻和选中的原话，每条最多 120 字。问答时按需发送问题、时刻、画像摘要、表达特征、上文及候选原话。自动回忆通常调用 3 次，补查时共 4 次。只接话通常调用 1 至 2 次。过滤可能遗漏隐私，发送前可以逐条确认。
+- **模型请求可能计费。** 建画像时会向当前选定的服务商或自定义网关发送所选时刻和选中的原话，每条最多 120 字。问答时按需发送问题、时刻、画像摘要、表达特征、上文及候选原话。自动回忆通常调用 3 次，补查时共 4 次。只接话通常调用 1 至 2 次。过滤可能遗漏隐私，请只配置可信地址，发送前可以逐条确认。
 - **数据保存位置。** 个人画像与对话上文保存在服务进程内，重启后清空。每轮问答在 30 分钟后退出上下文。可选的语义索引保存在 `private/semantic-index.npz`。四期模拟对话的历史和收藏保存在浏览器中。
 - **不要提交私人文件。** 导出包、密钥、索引和报告请留在 `private/` 目录或仓库外。提交代码前请检查[忽略规则](.gitignore)和 `git diff --cached`。
 

@@ -2,6 +2,7 @@ import {useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode} fro
 import {BookOpen, CalendarDays, ChevronDown, Columns3} from 'lucide-react'
 import {askOthers, dotted, failureText, monthEnd, period, trace, type Archive, type DatedReply, type Reply} from './archive.ts'
 import {Art, Composer, CopyButton, MemoryCard, Seal} from './ui.tsx'
+import {keyFile, keyName, provider, recipient} from './provider.ts'
 
 export type Thread = {id:string; date:string; turns:{q:string; reply:Reply}[]}
 type Context = {
@@ -109,7 +110,7 @@ function Response({reply,date,variant,question,...context}:ResponseProps) {
             </button>
           : <span className="muted small">{reply.kind==='no_match'?'未找到记忆 · 未调用 AI':archive.model?'未引用记忆':'没有匹配的记忆'}</span>}
         {question && !archive.needsKey && <button className="row compare-trigger" aria-expanded={!!comparing} aria-controls={comparisonId}
-            title={archive.model?'向 OpenAI 分别询问另外三个时期，可能产生额外费用':undefined}
+            title={archive.model?'向 '+recipient+' 分别询问另外三个时期，可能产生额外费用':undefined}
             onClick={() => compare(!comparing)}>
             <Columns3 size={16}/>{comparing?'收起其他回答':'也问问其他时期的我'}<ChevronDown size={14}/>
           </button>}
@@ -182,10 +183,10 @@ export function Chat({thread,update,change,busy,setBusy,...context}:ChatProps) {
         </div>
       </div>
     </div>
-    {archive.needsKey ? <section className="compose key-setup" aria-label="配置 OpenAI">
+    {archive.needsKey ? <section className="compose key-setup" aria-label={'配置 '+recipient}>
       <div>
-        <strong>连接 OpenAI</strong>
-        <p>将 <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">API Key</a> 填入本机 <code>private/openai.env</code> 的 <code>OPENAI_API_KEY=</code> 后并保存。</p>
+        <strong>连接 {recipient}</strong>
+        <p>将 {provider==='openai'?<a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">API Key</a>:'API Key'} 填入本机 <code>{keyFile}</code> 的 <code>{keyName}=</code> 后并保存。</p>
         <p>检查配置不调用模型。</p>
       </div>
       <button className="outline" onClick={()=>window.location.reload()}>重新检查</button>

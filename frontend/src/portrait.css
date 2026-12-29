@@ -1,7 +1,7 @@
 .dp { margin:0 0 16px; padding:16px 18px; background:#faf5ec; border:1px solid #e9ddcd; border-radius:12px }
 .dp-title h3 { font:600 18px/1.5 var(--serif); gap:8px }
 .dp-title svg,.dp-actions button,.dp-tools button,.dp-summary summary,.dp-title>span { color:var(--rust) }
-.dp-title>span { display:flex; align-items:center; gap:4px; font-size:12px }
+.dp-title>span { display:flex; align-items:center; gap:4px; font-size:12px; overflow-wrap:anywhere }
 .dp p,.dp-auto small { color:var(--soft); font-size:13px; line-height:1.75; margin:5px 0 }
 .dp-actions { display:flex; gap:4px 18px; align-items:baseline; flex-wrap:wrap }
 .dp-summary { min-width:0; overflow-wrap:anywhere }

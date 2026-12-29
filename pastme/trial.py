@@ -18,13 +18,16 @@ def run(port, *, follow_up_only=False):
     with urlopen(url + "/", timeout=5) as page:
         html = page.read().decode()
     model = html.split('name="pastme-model" content="')[1].split('"')[0]
+    provider = html.split('name="pastme-provider" content="')[1].split('"')[0]
+    target = html.split('name="pastme-target" content="')[1].split('"')[0]
     if 'name="pastme-missing-key"' in html:
-        raise SystemExit("Set OPENAI_API_KEY before running the trial.")
+        key_name = html.split('name="pastme-key-name" content="')[1].split('"')[0]
+        raise SystemExit(f"Set {key_name} before running the trial.")
     rows = []
 
     def ask(date, question, parent=None):
         data = json.dumps(dict(date=date, question=question, parent=parent)).encode()
-        request = Request(url + "/api/ask/openai", data, {"Content-Type": "application/json"})
+        request = Request(url + "/api/ask", data, {"Content-Type":"application/json", "X-PastMe-Target":target})
         start = perf_counter()
         try:
             with urlopen(request, timeout=120) as response:
@@ -45,7 +48,7 @@ def run(port, *, follow_up_only=False):
     parent = ask("2025-12", FOLLOW_UP[0])
     if parent:
         ask("2025-12", FOLLOW_UP[1], parent)
-    return dict(synthetic=True, provider="openai", model=model, results=rows)
+    return dict(synthetic=True, provider=provider, model=model, results=rows)
 
 
 if __name__ == "__main__":

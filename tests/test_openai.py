@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from pastme import cloud, openai_api
+from pastme import cloud, openai_api, providers
 from pastme.agent import Agent
 from pastme.server import handler
 
@@ -32,11 +32,14 @@ class OpenAIGatewayTests(TestCase):
         self.agent = Agent(partial(openai_api.completion, self.model))
         self.request = {"date": "2024-12", "question": "你最近在好奇什么？"}
 
-    def call(self, payload=None, *, path="/api/ask", origin="http://127.0.0.1:4176", book=None, personal=None):
+    def call(self, payload=None, *, path="/api/ask", origin="http://127.0.0.1:4176", book=None, personal=None,
+             target=None):
         # Send a complete HTTP request through the actual gateway using memory streams.
         body = json.dumps(payload).encode() if payload is not None else b""
         method = "POST" if body else "GET"
         origin_header = f"Origin: {origin}\r\n" if origin is not None else ""
+        if target is not None:
+            origin_header += f"X-PastMe-Target: {target}\r\n"
         headers = (f"{method} {path} HTTP/1.0\r\nHost: 127.0.0.1:4176\r\n{origin_header}"
                    f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n")
         socket = Mock()
@@ -115,6 +118,28 @@ class OpenAIGatewayTests(TestCase):
             self.assertIn(b'pastme-model" content="gpt-6-luna"', page)
         self.assertEqual(self.call(path="/unknown")[0], 404)
         self.assertEqual(self.call(self.request, path="/api/ask/unknown")[0], 404)
+        cloud.HTTPSConnection.assert_not_called()
+
+    def test_browser_discloses_custom_recipient_without_path_or_credentials(self):
+        with patch.object(providers, "SETTINGS", self.key_file), patch.dict("os.environ", {
+                "PASTME_CUSTOM_API_KEY": "offline-custom-test"}):
+            self.model = providers.configure("custom", "test/model", "https://local.example/tenant1/v1")
+            for options in ({}, dict(book=Mock(),personal=Mock())):
+                page = self.call(path="/", **options)[1]
+                self.assertIn(b'pastme-provider-label" content="local.example"',page)
+                self.assertIn(b'pastme-key-name" content="PASTME_CUSTOM_API_KEY"',page)
+                self.assertIn(b'content="test/model"',page)
+                for private in (b"offline-custom-test",b"tenant1",b"pastme-missing-key"):
+                    self.assertNotIn(private,page)
+        cloud.HTTPSConnection.assert_not_called()
+
+    def test_old_tab_cannot_send_to_changed_destination(self):
+        personal = Mock()
+        for options in ({}, dict(path="/api/personal",book=Mock(),personal=personal)):
+            status, data = self.call(self.request,target="previous-server",**options)
+            self.assertEqual(status,409)
+            self.assertEqual(json.loads(data),{"error":"provider_changed"})
+        personal.query.assert_not_called()
         cloud.HTTPSConnection.assert_not_called()
 
     def test_generation_prompt_and_time_boundary(self):

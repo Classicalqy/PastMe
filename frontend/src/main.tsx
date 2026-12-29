@@ -7,10 +7,11 @@ import {Chat, type Thread} from './pages.tsx'
 import {Logo, Modal, useSaved} from './ui.tsx'
 import './style.css'
 import {Daybook} from './Daybook.tsx'
+import {modelLabel, provider, recipient} from './provider.ts'
 
 const calendar = !!document.querySelector('meta[name="pastme-calendar"]')
 const model = document.querySelector<HTMLMetaElement>('meta[name="pastme-model"]')?.content
-const modelName = model === 'gpt-6-luna' ? 'GPT-6 Luna' : model === 'gpt-6-sol' ? 'GPT-6 Sol' : model
+const modelName = model && modelLabel(model)
 const needsKey = !!document.querySelector('meta[name="pastme-missing-key"]')
 const demo = demoArchive(fixture)
 const archive = model ? {...openAIArchive(demo,model), needsKey} : demo
@@ -24,7 +25,7 @@ const samples = model || calendar ? [] : await Promise.all([
 })))
 
 function App() {
-  const historyKey = model ? 'openai-'+model : 'threads'
+  const historyKey = model ? (provider==='custom'?'custom-'+recipient:provider)+'-'+model : 'threads'
   const [history, setHistory, historyFail] = useSaved<Thread[]>(historyKey, samples)
   const [bookmarks, saveBookmarks, bookmarkFail] = useSaved<string[]>('bookmarks', [])
   const [active, setActive] = useState(() => newThread(archive.dates[0]))
@@ -68,8 +69,8 @@ function App() {
     <header className="row between">
       <div className="row identity">
         <Logo/>
-        <button className={'mode row'+(model&&!needsKey?' live':'')} title={model || '了解模拟模式'} onClick={() => setPanel('about')}>
-          <i/>{needsKey ? 'OpenAI · 待配置' : modelName || '模拟数据'}
+        <button className={'mode row'+(model&&!needsKey?' live':'')} title={model ? recipient+' · '+model : '了解模拟模式'} onClick={() => setPanel('about')}>
+          <i/><span>{needsKey ? recipient+' · 待配置' : modelName || '模拟数据'}</span>
         </button>
       </div>
       <div className="row tools">
@@ -103,8 +104,8 @@ function App() {
       <div className="help">
         <p>在时间轴上选一个月末，问问那时的自己。收到回答后，可以展开当时的原话，或把同一个问题交给另外三个时期的自己。</p>
         {model ? <>
-          <p>OpenAI API · {model} · 模拟记忆</p>
-          <p>提问会将问题、相关模拟记忆和最近三轮问答发送给 OpenAI，按用量计费。比较会分别请求另外三个时期。校验未通过时，每份回信最多重试一次。请勿输入个人信息或 API Key。</p>
+          <p>{recipient} · {model} · 模拟记忆</p>
+          <p>提问会将问题、相关模拟记忆和最近三轮问答发送给 {recipient}，可能产生费用。比较会分别请求另外三个时期。校验未通过时，每份回信最多重试一次。请勿输入个人信息或 API Key。</p>
           <p>开场信为预写文案。检索只在所选月末以前的虚构发言里进行。其他时期只接收这次的问题和各自的模拟记忆，找不到记忆时不会调用模型。</p>
           <p>模型可能记错，点开记忆可以核对原文。本机服务重启或上下文过期后，历史仍可阅读，继续提问需新开对话。</p>
         </> : <p>这些来信、记忆和示例对话都是虚构的。回信通过本地关键词匹配选取预写文本，未调用大模型。</p>}

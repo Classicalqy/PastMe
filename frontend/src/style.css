@@ -51,6 +51,8 @@ header { height:clamp(76px,10.6vh,110px); flex:none }
   border-radius:18px; font-size:12px; gap:6px; white-space:nowrap;
 }
 .mode:hover { background:#eee0d3 }
+.mode span { max-width:min(28vw,255px); overflow:hidden; text-overflow:ellipsis }
+.api-note,.help p,.key-setup strong { overflow-wrap:anywhere }
 .mode i { width:6px; height:6px; border-radius:50%; background:#ae8057 }
 .tools { gap:23px; font-size:14px }
 .history { min-height:36px; color:var(--soft) }

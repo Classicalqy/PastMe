@@ -1,13 +1,14 @@
 import {useEffect, useRef, useState} from 'react'
 import {ArrowUpRight, Compass, Feather, MessageCircle, RotateCcw, X} from 'lucide-react'
 import {human,type Point} from './day.ts'
+import {keyFile, keyName, modelLabel, provider, recipient} from './provider.ts'
 import {DatedPortrait,ProfileSummary,useDatedPortrait} from './DatedPortrait.tsx'
 import {evidenceLimits, initialSelection, personal, personalError, type Preview, type Quote, type Letter, type Mode, type Voice,
   type Example, type Exploration, type Facet, type Snapshot} from './personal.ts'
 import './timechat.css'
 
 export const personalModel = document.querySelector<HTMLMetaElement>('meta[name="pastme-personal"]')?.content
-const label = personalModel==='gpt-6-sol'?'GPT-6 Sol':'GPT-6 Luna'
+const label = modelLabel(personalModel??'')
 const missing = !!document.querySelector('meta[name="pastme-missing-key"]')
 type Entry = {question:string,reply:Letter,voice?:Voice,examples:Example[]}
 const questions = [
@@ -156,15 +157,15 @@ function Selection({plan,use,samples,toggle,toggleSample,log,offer,onOffer,busy}
       {!!plan.style.脱敏句式?.length && <p>脱敏句式　{plan.style.脱敏句式.join('　')}</p>}
     </details>}
     <ConversationPreview log={log} count={plan.contextTurns}/>
-    <p>确认后，OpenAI 会收到所选时刻、来信{plan.style?'、风格信息':''}{plan.contextTurns?'、上述问答':''}
-      {use.length?'、'+use.length+' 条勾选的记忆':''}{samples.length?'、'+samples.length+' 条样例':''}{search?'和由此整理的画像':''}。按 API 用量计费，请先检查隐私。</p>
+    <p>确认后，{recipient} 会收到所选时刻、来信{plan.style?'、风格信息':''}{plan.contextTurns?'、上述问答':''}
+      {use.length?'、'+use.length+' 条勾选的记忆':''}{samples.length?'、'+samples.length+' 条样例':''}{search?'和由此整理的画像':''}。可能产生费用，请先检查隐私。</p>
   </section>
 }
 
 export function TimeChat({point,hasToday}:{point:Point,hasToday:boolean}) {
   const [open,setOpen] = useState(false)
   const [locked,setLocked]=useState(false)
-  const state=useDatedPortrait(point,!missing && personalModel==='gpt-6-luna')
+  const state=useDatedPortrait(point,!missing && provider==='openai' && personalModel==='gpt-6-luna')
   const {snapshot,busy,auto,use,run}=state
   const first=auto&&!!snapshot&&!snapshot.generated&&!!snapshot.records.length
   async function enter() {
@@ -324,13 +325,13 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
     <button className="tc-enter row" disabled={disabled} onClick={()=>void enter()}>
       <MessageCircle size={17}/>{prepare?'生成画像并开始聊天':logs.voice.length||logs.memory.length?'继续和这一天的我聊聊':'和这一天的我聊聊'}<ArrowUpRight size={16}/>
     </button>
-    <span>{label} · {prepare?'建画像计费 1 次':snapshot.generated?'沿用这份画像':'可让模型探索记忆'}</span>
+    <span>{recipient} · {label} · {missing?'待配置密钥':prepare?'建画像调用 1 次':snapshot.generated?'沿用这份画像':'可让模型探索记忆'}</span>
     <dialog ref={dialog} aria-label="和这一天的我聊聊" className="tc-window" onCancel={event=>{event.preventDefault();setOpen(false)}}>
       <div className="tc-shell">
         <div className="tc-head row between">
           <div>
             <h2>{human(date)}的我</h2>
-            <p>记忆截至 {clock || '23:59'} · 北京时间　{label}</p>
+            <p>记忆截至 {clock || '23:59'} · 北京时间　{recipient} · {label}</p>
           </div>
           <div className="row">
             {!!log.length && <button title="重新聊" aria-label="重新聊" className="icon" disabled={busy} onClick={reset}><RotateCcw size={16}/></button>}
@@ -386,7 +387,8 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
           }}/>}
         </div>
         <div className="tc-foot">
-          {missing ? <p role="alert">请在本机配置 OpenAI 密钥后刷新页面。</p> : <>
+          {missing ? <p role="alert">请在本机 <code>{keyFile}</code> 中填写 <code>{keyName}=</code> 并保存，然后
+            <button className="accent" onClick={()=>window.location.reload()}>重新检查</button>。</p> : <>
             {voice && <div className="tc-method" role="group" aria-label="记忆检索方式">
               <button type="button" disabled={busy||!!omitted.length} aria-pressed={automatic}
                 onClick={()=>changeMethod('auto')}><Compass size={14}/>自动回信</button>
@@ -406,19 +408,19 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
                 </button>)}
             </div>}
             {guided && question && !busy && <p className="tc-disclosure">{automatic?
-              '发送后，OpenAI 会收到时刻、来信'+(log.length?'和最近 '+Math.min(4,log.length)+' 轮问答':'')+
+              '发送后，'+recipient+' 会收到时刻、来信'+(log.length?'和最近 '+Math.min(4,log.length)+' 轮问答':'')+
                 '，按需附上画像摘要和表达习惯。模型按问题决定检索量，每题最多发送 '+
                 (evidenceLimits.initial+evidenceLimits.additional)+' 条候选原话（首查 '+evidenceLimits.initial+
-                '，补查 '+evidenceLimits.additional+'）。按用量计费。':plan?
-              '确认后将向 OpenAI 发送勾选的原话。'+(plan.exploration?.added?'取消勾选仅影响后续发送。':'如需补查，会先让你确认新原话。'):
-              '查找时向 OpenAI 发送时刻、来信'+(snapshot.notes.length?snapshot.generated?'、画像摘要':'、本机主题标签':'')+
-                (log.length?'和最近 '+Math.min(4,log.length)+' 轮问答':'')+'，按 API 用量计费。'}</p>}
+                '，补查 '+evidenceLimits.additional+'）。可能产生费用。':plan?
+              '确认后将向 '+recipient+' 发送勾选的原话。'+(plan.exploration?.added?'取消勾选仅影响后续发送。':'如需补查，会先让你确认新原话。'):
+              '查找时向 '+recipient+' 发送时刻、来信'+(snapshot.notes.length?snapshot.generated?'、画像摘要':'、本机主题标签':'')+
+                (log.length?'和最近 '+Math.min(4,log.length)+' 轮问答':'')+'，可能产生费用。'}</p>}
             <form className="row" onSubmit={e=>{e.preventDefault();void send()}}>
               <textarea ref={input} aria-label="给过去的我提问" placeholder={log.length?"接着聊，或者告诉我后来的事…":"写给那时的我…"} maxLength={500}
                 autoComplete="off" spellCheck={false} value={automatic&&busy?'':draft} rows={draft.length>29?3:2} disabled={busy}
                 onChange={e=>edit(e.target.value)}/>
               <button type="submit" disabled={busy||!question||(!plan&&!guided)||(plan?.required&&!use.length)} className="tc-send">
-                {automatic?(busy?'回信中…':'发送'):guided?(plan?'核对并回信':'让模型找记忆'):'发给 GPT-6'}
+                {automatic?(busy?'回信中…':'发送'):guided?(plan?'核对并回信':'让模型找记忆'):'发送并回信'}
                 {automatic?null:guided?<small>{plan?use.length+' 条 · 最多 2 次调用':'1 次调用 · 不附原话'}</small>:plan && <small>
                   {[use.length?use.length+' 条记忆':'',samples.length?samples.length+' 条样例':'',
                     plan.contextTurns?plan.contextTurns+' 轮上文':''].filter(Boolean).join(' · ')||(plan.required?'请勾选记忆':'不附原话')}

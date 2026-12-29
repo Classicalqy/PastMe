@@ -1,4 +1,4 @@
-.tc { display:flex; gap:8px 15px; flex-wrap:wrap; align-items:center; margin-bottom:20px }
+.tc { display:flex; gap:8px 15px; flex-wrap:wrap; align-items:center; margin-bottom:20px; overflow-wrap:anywhere }
 .tc>span,.tc-head p,.tc-start span,.tc-selection>p,.tc-verify { font-size:12px; color:var(--soft); line-height:1.7 }
 .tc-enter,.tc-send { border-radius:9px; color:white; background:var(--rust); font-size:14px; padding:10px 16px }
 .tc-enter:hover,.tc-send:hover:not(:disabled) { background:#753720 }
@@ -8,7 +8,7 @@
 .tc-shell { display:flex; flex-direction:column; height:100% }
 .tc-head { border-bottom:1px solid var(--line); padding:18px 19px 15px 26px; background:#faf2e4 }
 .tc-head h2 { font:600 22px/1.55 var(--serif) }
-.tc-head .row { gap:2px }
+.tc-head .row { gap:2px; flex:none }
 .tc-modes { display:flex; flex:none; margin:12px 24px 0; padding:3px; border-radius:10px; background:#f1ece2 }
 .tc-modes button { flex:1; padding:7px; color:var(--soft); font-size:14px; border-radius:8px }
 .tc-modes button[aria-pressed=true] { background:var(--sheet); color:var(--rust); box-shadow:0 1px 4px #50331c1c; font-weight:600 }

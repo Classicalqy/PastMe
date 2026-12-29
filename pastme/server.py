@@ -8,10 +8,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
 from pathlib import Path
+import secrets
 from urllib.parse import urlsplit
 
 from .agent import Agent, InvalidReply, UnknownContext
-from . import cloud, openai_api
+from . import cloud, openai_api, providers
 
 DIST = Path(__file__).resolve().parents[1] / "frontend/dist"
 DEFAULT_PORT = 4176
@@ -29,6 +30,10 @@ def assets():
 
 
 def handler(files, ask, model, book=None, personal=None):
+    config = openai_api.configured(model) if book is None or personal is not None else None
+    # An already open tab must refresh before sending data to a restarted service.
+    target = secrets.token_hex(12)
+
     class Application(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass  # Never log questions, URLs or model replies.
@@ -62,16 +67,14 @@ def handler(files, ask, model, book=None, personal=None):
             path = urlsplit(self.path).path
             if path in ("/", "/calendar" if book is not None else "/openai"):
                 mime, content = files["/"]
-                if book is not None:
-                    meta = '<meta name="pastme-calendar" content="active">'
-                    if personal is not None:
-                        meta += f'<meta name="pastme-personal" content="{escape(model)}">'
-                        if not openai_api.read_key():
-                            meta += '<meta name="pastme-missing-key" content="1">'
-                else:
-                    meta = f'<meta name="pastme-model" content="{escape(model)}">'
-                    if not openai_api.read_key():
-                        meta += '<meta name="pastme-missing-key" content="1">'
+                tags = {"calendar":"active"} if book is not None else {}
+                if config:
+                    tags["personal" if personal is not None else "model"] = config.model
+                    tags.update({"provider":config.provider, "provider-label":config.label,
+                                 "key-name":config.key_name, "target":target})
+                    if not config.local and not openai_api.read_key(config):
+                        tags["missing-key"] = "1"
+                meta = "".join(f'<meta name="pastme-{k}" content="{escape(v)}">' for k,v in tags.items())
                 content = content.replace(b"<head>", b"<head>" + meta.encode(), 1)
                 return self.send_bytes(200, mime, content)
             if path not in files:
@@ -88,6 +91,8 @@ def handler(files, ask, model, book=None, personal=None):
                     return self.json(403, {"error": "local_only"})
             elif self.path not in ("/api/ask", "/api/ask/openai"):
                 return self.json(404, {"error": "not_found"})
+            if self.path != "/api/daybook" and self.headers.get("X-PastMe-Target", target) != target:
+                return self.json(409, {"error":"provider_changed"})
             if self.headers.get_content_type() != "application/json":
                 return self.json(415, {"error": "expected_json"})
             try:
@@ -128,16 +133,33 @@ def serve(port, app, title):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", choices=openai_api.MODELS, default=openai_api.MODELS[0])
+    providers.add_arguments(parser)
+    parser.add_argument("--check-config", action="store_true", help="Show model and key status without calling an API")
     parser.add_argument("--port", type=int)
     parser.add_argument("--calendar", action="store_true", help="Private local calendar, no cloud endpoints")
-    parser.add_argument("--personal", action="store_true", help="Calendar with optional OpenAI messages based on reviewed excerpts")
+    parser.add_argument("--personal", action="store_true", help="Calendar with optional model replies based on personal excerpts")
     parser.add_argument("--source", type=Path, help="A ChatGPT export ZIP or extracted directory")
     parser.add_argument("--reviewed", action="store_true", help="Apply matching private Phase 1 classifications")
     options = parser.parse_args()
-    files = assets()
     if options.calendar and options.personal:
-        parser.error("Choose --calendar (offline) or --personal (OpenAI)")
+        parser.error("Choose --calendar (offline) or --personal (API)")
+    config = None
+    if not options.calendar:
+        config = providers.from_options(parser, options)
+        key = openai_api.read_key(config)
+        if key and (key in config.model or key in config.label):
+            parser.error("API credentials must not appear in the model or host.")
+        title = f"{config.label} · {config.model}"
+        if options.check_config:
+            status = "已配置" if key else "本机接口未使用密钥" if config.local else "未配置"
+            print(f"{title} · {config.output} · {config.key_name} {status} · 未请求 API")
+            return
+        if not key and not config.local:
+            print(f"请在本机配置 {config.key_name} 后刷新页面。", flush=True)
+    elif options.check_config:
+        print("本机日历 · 不使用 API")
+        return
+    files = assets()
     if options.calendar or options.personal:
         from .daybook import open_book
         from zipfile import BadZipFile
@@ -149,24 +171,22 @@ def main():
         if options.personal:
             from .personal import PersonalAgent
             from .semantic import open_local
-            personal = PersonalAgent(book, partial(openai_api.personal_completion, options.model),
-                                     index_factory=open_local, explore=partial(openai_api.structured, options.model))
+            personal = PersonalAgent(book, partial(openai_api.personal_completion, config),
+                                     index_factory=open_local, explore=partial(openai_api.structured, config))
             print("本机记忆检索 · " + ("BGE 语义与字词" if personal.index else "字词与话题"), flush=True)
         return serve(4177 if options.port is None else options.port,
-                     handler(files, None, options.model, book, personal),
-                     "记忆日历 · " + options.model if personal else "本机记忆日历")
+                     handler(files, None, config, book, personal),
+                     "记忆日历 · " + title if personal else "本机记忆日历")
     if options.reviewed or options.source:
         parser.error("--reviewed and --source require --calendar or --personal")
-    if not openai_api.read_key():
-        print("Configure private/openai.env and refresh the page.", flush=True)
-    agent = Agent(partial(openai_api.completion, options.model))
+    agent = Agent(partial(openai_api.completion, config))
     # A cross-period comparison can ask the other three snapshots concurrently.
     with ThreadPoolExecutor(max_workers=3) as worker:
         def dispatch(*args):
             return worker.submit(agent.ask, *args).result()
 
-        app = handler(files, dispatch, options.model)
-        serve(DEFAULT_PORT if options.port is None else options.port, app, options.model)
+        app = handler(files, dispatch, config)
+        serve(DEFAULT_PORT if options.port is None else options.port, app, title)
 
 
 if __name__ == "__main__":

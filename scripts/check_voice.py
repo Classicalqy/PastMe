@@ -1,4 +1,4 @@
-"""Run unseen prompts at chosen cutoffs. No OpenAI calls unless --live is supplied."""
+"""Run unseen prompts at chosen cutoffs. No API calls unless --live is supplied."""
 
 import argparse
 from datetime import datetime
@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if not __package__:
     sys.path.insert(0, str(ROOT))
 
-from pastme import openai_api
+from pastme import openai_api, providers
 from pastme.cloud import ProviderError
 from pastme.agent import InvalidReply
 from pastme.daybook import open_book, parse_point
@@ -27,12 +27,14 @@ def normalize(text):
     return re.sub(r"[\W_]", "", text.casefold())
 
 
-def check(book, dates, live=False):
+def check(book, dates, live=False, config=None):
     def offline(*_):
         raise RuntimeError("Unexpected model call")
 
-    model = openai_api.MODELS[0]
-    agent = PersonalAgent(book, partial(openai_api.personal_completion, model) if live else offline)
+    if live and config is None:
+        config = providers.configure()
+    model = f"{config.label} · {config.model}" if live else "离线检查"
+    agent = PersonalAgent(book, partial(openai_api.personal_completion, config) if live else offline)
     archive = [normalize(r.text) for r, _, _ in book.rows]
     report = ["# Past Me · 新问题试聊", "",
               f"模型为 {model}。首题比较所选时点，第二题只比较首尾。每次均为独立首轮，未发送历史原话。",
@@ -96,6 +98,7 @@ def main():
     parser.add_argument("--source",type=Path)
     parser.add_argument("--reviewed",action="store_true")
     parser.add_argument("--live",action="store_true",help="Up to six paid requests and a private local report")
+    providers.add_arguments(parser)
     args = parser.parse_args()
     dates = sorted(set(args.dates))
     if len(dates)>4:
@@ -103,7 +106,8 @@ def main():
     try:
         for d in dates:
             parse_point(d)
-        check(open_book(args.source,args.reviewed),dates,args.live)
+        config = providers.from_options(parser,args) if args.live else None
+        check(open_book(args.source,args.reviewed),dates,args.live,config)
     except ProviderError as error:
         parser.error(error.code)
     except (ValueError, OSError) as error:

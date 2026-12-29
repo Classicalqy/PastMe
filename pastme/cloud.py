@@ -1,13 +1,15 @@
-"""Server-side transport for OpenAI Chat Completions."""
+"""Server-side transport for Chat Completions. Never follow redirects."""
 
-from http.client import HTTPSConnection, HTTPException
+from http.client import HTTPConnection, HTTPSConnection, HTTPException
 import json
 import os
 from pathlib import Path
+from urllib.parse import SplitResult
 
 from .agent import InvalidReply
 
 TIMEOUT = 40
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 class ProviderError(Exception):
@@ -19,36 +21,46 @@ class ProviderError(Exception):
         self.code = code
 
 
+def setting(variable: str, path: Path) -> str:
+    """Read one assignment, without evaluating shell commands or interpolating values."""
+    configured = os.getenv(variable, "").strip()
+    if configured:
+        return configured
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError):
+        return ""
+    for line in lines:
+        name, sep, value = line.partition("=")
+        if sep and name.strip() == variable:
+            return value.strip().strip("\"'")
+    return ""
+
+
 def read_key(variable: str, path: Path) -> str:
-    # Read a single assignment. Never source shell commands or send a key to JS.
-    key = os.getenv(variable, "").strip()
-    if not key:
-        try:
-            lines = path.read_text(encoding="utf-8-sig").splitlines()
-        except (OSError, UnicodeError):
-            return ""
-        for line in lines:
-            name, _, value = line.partition("=")
-            if name.strip() == variable:
-                key = value.strip().strip("\"'")
-                break
+    key = setting(variable, path)
     if not key or not key.isascii() or not key.isprintable() or " " in key:
         return ""
     return key
 
 
-def chat(key: str, data: dict, *, timeout=TIMEOUT) -> str:
-    if not key:
+def chat(key: str, data: dict, *, endpoint: SplitResult, timeout=TIMEOUT) -> str:
+    local = endpoint.hostname in LOOPBACK_HOSTS
+    if endpoint.scheme != "https" and not (local and endpoint.scheme == "http"):
+        raise ProviderError(400, "api_request")
+    if not key and not local:
         raise ProviderError(503, "missing_key")
     payload = json.dumps(data, ensure_ascii=False).encode()
-    if key.encode() in payload:
+    if key and key.encode() in payload:
         raise ProviderError(400, "sensitive_input")
-    # Fixed host and path. No redirects or browser-controlled endpoints.
-    conn = HTTPSConnection("api.openai.com", timeout=timeout)
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    # The endpoint is resolved once from local startup options, never the request body.
+    connection = HTTPConnection if endpoint.scheme == "http" else HTTPSConnection
+    conn = connection(endpoint.netloc, timeout=timeout)
     try:
-        conn.request("POST", "/v1/chat/completions", body=payload, headers={
-            "Content-Type": "application/json", "Authorization": f"Bearer {key}",
-        })
+        conn.request("POST", endpoint.path, body=payload, headers=headers)
         response = conn.getresponse()
         if response.status != 200:
             code = {400: "api_request", 401: "api_auth", 402: "api_balance",
@@ -69,7 +81,7 @@ def chat(key: str, data: dict, *, timeout=TIMEOUT) -> str:
         text = message["content"]
         if choice.get("finish_reason") == "length" or not isinstance(text, str) or not text.strip():
             raise InvalidReply("Empty or truncated model output")
-        if key in text:
+        if key and key in text:
             raise ProviderError(503, "api_unavailable")
         return text
     except TimeoutError:

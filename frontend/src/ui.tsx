@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {ArrowUp, Bookmark, Check, Copy, X, Feather} from 'lucide-react'
 import {type Memory, dotted, period} from './archive.ts'
+import {recipient} from './provider.ts'
 
 export function useSaved<T>(id:string, initial:T) {
   const key='pastme.demo.'+id
@@ -96,7 +97,7 @@ export function Composer({date,send,busy,suggest,live}:{date:string;send:(text:s
         onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&!e.shiftKey){e.preventDefault();submit(q)}}}/>
       <button aria-label="发送" title="发送" disabled={!q.trim()||busy} className="send" onClick={()=>submit(q)}><ArrowUp size={22}/></button>
     </div>
-    {live && <p className="api-note">提问、相关模拟记忆和上下文会发给 OpenAI，按用量计费。请使用虚构内容。</p>}
+    {live && <p className="api-note">提问、相关模拟记忆和上下文会发给 {recipient}，可能产生费用。请使用虚构内容。</p>}
   </div>
 }
 

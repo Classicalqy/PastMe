@@ -1,4 +1,5 @@
 import {failureText} from './archive.ts'
+import {apiHeaders} from './provider.ts'
 import type {Point} from './day.ts'
 
 export type Quote = {date:string,at:string,text:string,partial:boolean}
@@ -52,7 +53,7 @@ type PortraitAction = {action:'portrait'}|{action:'build_portrait',portraitId:st
 
 export async function datedPortrait(point:Point, change:PortraitAction, signal:AbortSignal, post:typeof fetch=fetch):Promise<Snapshot> {
   const response=await post('/api/personal',{method:'POST',mode:'same-origin',referrerPolicy:'same-origin',
-    cache:'no-store',signal,headers:{'Content-Type':'application/json'},
+    cache:'no-store',signal,headers:apiHeaders(),
     body:JSON.stringify({date:point.date,clock:point.clock,...change})})
   const result:Snapshot & {error?:string}=await response.json()
   if(!response.ok) throw new Error(result.error||'generation_failed')
@@ -137,7 +138,7 @@ export async function personal(request:Request, signal:AbortSignal, selection?:S
   if(guided && (request.mode!=='voice'||request.offerExamples)) throw new Error('bad_input')
   const response = await post('/api/personal',{
     method:'POST', mode:'same-origin', referrerPolicy:'same-origin', cache:'no-store',
-    signal, headers:{'Content-Type':'application/json'},
+    signal, headers:apiHeaders(),
     body:JSON.stringify({...request,...selection,action})
   })
   const result = await response.json()

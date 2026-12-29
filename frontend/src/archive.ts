@@ -1,5 +1,6 @@
 // The UI speaks only to Archive. API calls go through the local gateway.
 // Never use this bundled demo as a delivery mechanism for real personal records.
+import {apiHeaders, keyName, provider, recipient} from './provider.ts'
 export type Memory = { id:string; title:string; topic:string; text:string }
 export type Snapshot = { key:string; items:Memory[] }
 export type Reply = { body:string; sources:string[]; context?:string; kind?:'no_match'|'model' }
@@ -18,8 +19,8 @@ export function openAIArchive(demo:Archive, model:string, request:typeof fetch=f
     ...demo, model,
     async ask(date,question,parent) {
       const {items} = demo.read(date)
-      const response = await request('/api/ask/openai',{
-        method:'POST', headers:{'Content-Type':'application/json'},
+      const response = await request(provider==='openai'?'/api/ask/openai':'/api/ask',{
+        method:'POST', headers:apiHeaders(),
         body:JSON.stringify({date,question,parent}),
         signal:AbortSignal.timeout(120_000)
       })
@@ -42,11 +43,12 @@ export function openAIArchive(demo:Archive, model:string, request:typeof fetch=f
 const messages:Record<string,string> = {
   expired:'这段对话的上下文已过期，请复制问题后开启新对话。',
   invalid_reply:'回信的格式或内容未通过检查，请再问一次。',
-  missing_key:'请在本机配置 OpenAI 密钥，然后刷新页面。',
-  api_auth:'认证失败，请检查 OpenAI 的 API Key 和权限。',
+  missing_key:'请在本机配置 '+keyName+'，然后刷新页面。',
+  api_auth:'认证失败，请检查 '+recipient+' 的密钥、地区和权限。',
+  provider_changed:'本机服务已重启。请刷新页面，确认当前服务商和模型后再发送。',
   api_balance:'API 账户余额或可用额度不足，请检查计费设置。',
   api_rate:'请求过于频繁，请稍后再试。',
-  api_request:'OpenAI 未接受请求，请检查模型与参数。',
+  api_request:recipient+' 未接受请求，请检查模型、接口地址与 JSON 输出格式。',
   api_model:'该模型不可用，请确认 API 项目有访问权限。',
   api_refusal:'模型无法回答这个问题，请换个问法。',
   api_timeout:'模型响应超时，请稍后再试。',

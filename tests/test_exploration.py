@@ -1,6 +1,7 @@
 """No API calls. Synthetic records exercise the same preview and model boundaries as the UI."""
 
 from datetime import datetime, timedelta
+from itertools import product
 import json
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -48,14 +49,14 @@ class ExplorationTests(TestCase):
         self.agent = PersonalAgent(self.book, self.reply, explore=self.model)
         self.req = dict(mode="voice",date="2025-06-10",clock="12:00",question="这学期在忙些什么？")
 
-    def plan(self, *probes, **overrides):
-        self.model.return_value = json.dumps(dict(searches=list(probes or [query("实验报告")])))
+    def plan(self, *probes, limit=12, **overrides):
+        self.model.return_value = json.dumps(dict(limit=limit,searches=list(probes or [query("实验报告")])))
         return self.agent.query({**self.req, "action":"explore", **overrides})
 
     def compose(self, view, use=None, profile=None, extra=(), **overrides):
         data = dict(profile=profile if profile is not None else [fact()])
         if not view["exploration"]["added"]:
-            data["searches"] = list(extra)
+            data.update(searches=list(extra), limit=4 if extra else 0)
         self.model.return_value = json.dumps(data)
         return self.agent.query({**self.req,"action":"compose","preview":view["preview"],
                                  "use":list(range(len(view["records"]))) if use is None else use,**overrides})
@@ -78,13 +79,70 @@ class ExplorationTests(TestCase):
         self.assertEqual(self.model.call_count,2)
         self.reply.assert_called_once()
 
+    def test_model_sets_each_round_size_and_only_relevant_quotes_reach_the_writer(self):
+        objects = "透镜 棱镜 薄膜 光栅 玻璃 液体 光纤 晶体 光源 滤片".split()
+        measures = "色散 吸收 光谱 反射 亮度 强度 透射 偏振".split()
+        rows = [Turn(self.when-timedelta(minutes=i), str(i), str(i),
+                     f"我在写光学实验报告，想测量{obj}表面{measure}系数的变化")
+                for i,(obj,measure) in enumerate(product(objects, measures))]
+        rows.append(Turn(self.when+timedelta(minutes=1), "later", "later", "我在写光学实验报告，测量新的数据"))
+        agent = PersonalAgent(Daybook(rows), self.reply, explore=self.model)
+        snapshot = agent.query(dict(action="portrait", date=self.req["date"], clock=self.req["clock"]))
+        self.reply.return_value = json.dumps(dict(body="我在写光学实验报告。",refs=[1]))
+        for first, added in [(1,0), (23,3), (48,16)]:
+            with self.subTest(first=first,added=added):
+                self.model.reset_mock()
+                plan = dict(focus=[],limit=first,searches=[query("光学实验报告")])
+                review = dict(profile=[fact()],limit=added,searches=[query("测量")] if added else [])
+                calls = [plan,review]
+                if added:
+                    calls.append(dict(profile=[fact(refs=[first+added])]))
+                self.model.side_effect = [json.dumps(data) for data in calls]
+                result = agent.query(dict(self.req,action="answer",portraitId=snapshot["id"]))
+                evidence = result["evidence"]
+                self.assertEqual(result["exploration"]["limits"],[first,added] if added else [first])
+                self.assertEqual(result["exploration"]["added"],added)
+                self.assertEqual(len(evidence),first+added)
+                self.assertEqual(len({r["text"] for r in evidence}),first+added)
+                self.assertNotIn("新的数据",str(evidence))
+                self.assertEqual(len(packet(self.model.call_args_list[1])["原话"]),first)
+                self.assertEqual(len(packet(self.model.call_args)["原话"]),first+added)
+                self.assertEqual(result["sources"],evidence[-1:])
+                self.assertEqual(len(packet(self.reply.call_args)["原话"]),1)
+                self.assertEqual(self.model.call_count,len(calls))
+
+    def test_review_mode_enforces_one_shared_limit_across_queries_and_skips_unchecked_quotes(self):
+        view = self.plan(query("实验报告"),query("小提琴"),query("胶片"),limit=2)
+        self.assertEqual(view["exploration"]["limits"],[2])
+        self.assertEqual(len(view["records"]),2)
+        self.model.return_value = json.dumps(dict(profile=[fact()],limit=1,
+            searches=[query("小提琴"),query("薄膜"),query("胶片")]))
+        more = self.agent.query(dict(self.req,action="compose",preview=view["preview"],use=[0]))
+        self.assertEqual(more["exploration"]["limits"],[2,1])
+        self.assertEqual(more["exploration"]["added"],1)
+        self.assertEqual(len(more["records"]),2)
+        self.assertNotIn(view["records"][1],more["records"])
+        self.assertNotIn("小提琴",str(packet(self.model.call_args)))
+        self.reply.assert_not_called()
+
+    def test_model_cannot_override_local_ceilings_or_use_an_invalid_limit(self):
+        for limit in [0, -1, True, 3.5, "8", None, 49]:
+            with self.subTest(limit=limit), self.assertRaises(InvalidReply):
+                self.plan(limit=limit)
+        view = self.plan(limit=1)
+        for limit in [-1, True, 1.1, "1", None, 17]:
+            self.model.return_value = json.dumps(dict(profile=[fact()],searches=[query("薄膜")],limit=limit))
+            with self.subTest(limit=limit), self.assertRaises(InvalidReply):
+                self.agent.query(dict(self.req,action="compose",preview=view["preview"],use=[0]))
+        self.reply.assert_not_called()
+
     def test_automatic_reply_can_cite_both_an_assignment_and_a_question(self):
         snapshot=self.agent.query(dict(action="portrait",date=self.req["date"],clock=self.req["clock"]))
         self.model.side_effect=[
-            json.dumps(dict(focus=[],searches=[query("实验报告"),query("薄膜"),query("胶片")])),
+            json.dumps(dict(focus=[],limit=12,searches=[query("实验报告"),query("薄膜"),query("胶片")])),
             json.dumps(dict(profile=[fact(),dict(fact("薄膜","问过换了薄膜以后条纹的间距会怎么变",[2]),
                                                kind="提问线索"),
-                                    fact("摄影","我在处理胶片照片",[3],False)], searches=[])),
+                                    fact("摄影","我在处理胶片照片",[3],False)], limit=0,searches=[])),
         ]
         self.reply.return_value=json.dumps(dict(body="我在写光学实验报告，还问过换了薄膜以后条纹间距会怎么变。",refs=[1,2]))
         answer=self.agent.query(dict(self.req,action="answer",portraitId=snapshot["id"]))
@@ -101,8 +159,8 @@ class ExplorationTests(TestCase):
         point=dict(date=self.req["date"],clock=self.req["clock"])
         snapshot=self.agent.query(dict(point,action="portrait"))
         req=dict(self.req,action="answer",portraitId=snapshot["id"])
-        plan=json.dumps(dict(focus=[],searches=[query("实验报告")]))
-        self.model.side_effect=[plan,json.dumps(dict(profile=[],searches=[]))]
+        plan=json.dumps(dict(focus=[],limit=12,searches=[query("实验报告")]))
+        self.model.side_effect=[plan,json.dumps(dict(profile=[],limit=0,searches=[]))]
         self.assertEqual(self.agent.query(req),{"kind":"unsupported"})
         def change_snapshot(*args,**kwargs):
             self.agent.query(dict(point,action="clear_portrait",portraitId=snapshot["id"]))
@@ -118,8 +176,8 @@ class ExplorationTests(TestCase):
         view = self.agent.query(dict(action="portrait",date=self.req["date"],clock=self.req["clock"]))
         req = dict(self.req,action="answer",portraitId=view["id"])
         self.model.side_effect = [
-            json.dumps(dict(focus=[],searches=[query("实验报告")])),
-            json.dumps(dict(profile=[fact()],searches=[])),
+            json.dumps(dict(focus=[],limit=12,searches=[query("实验报告")])),
+            json.dumps(dict(profile=[fact()],limit=0,searches=[])),
         ]
         first = self.agent.query(req)
         self.assertEqual(len(first["sources"]),1)
@@ -149,8 +207,8 @@ class ExplorationTests(TestCase):
         self.assertEqual(packet(self.reply.call_args)["上一轮对话"],{"来信":news,"回信":second["body"]})
         self.assertEqual(packet(self.reply.call_args)["较早对话"][0]["来信"],req["question"])
         self.model.side_effect = [
-            json.dumps(dict(focus=[],searches=[query("实验报告")])),
-            json.dumps(dict(profile=[fact()],searches=[])),
+            json.dumps(dict(focus=[],limit=12,searches=[query("实验报告")])),
+            json.dumps(dict(profile=[fact()],limit=0,searches=[])),
         ]
         self.reply.return_value = json.dumps(dict(body="我在写光学实验报告，想解释干涉条纹。",refs=[1]))
         fourth = self.agent.query(dict(req,parent=third["context"],question="能多说一些吗"))
@@ -161,7 +219,7 @@ class ExplorationTests(TestCase):
 
     def test_ambiguous_followup_can_be_classified_by_planner_without_new_evidence(self):
         req = self.start_chat()
-        self.model.return_value = json.dumps(dict(focus=[],searches=[]))
+        self.model.return_value = json.dumps(dict(focus=[],limit=0,searches=[]))
         self.reply.return_value = json.dumps(dict(body="那我就放心了",refs=[]))
         reply = self.agent.query(dict(req,question="这事已经解决啦，放心吧"))
         self.assertTrue(reply["dialogueOnly"])
@@ -173,11 +231,11 @@ class ExplorationTests(TestCase):
         req = self.start_chat()
         for text in ("哈哈加油，那你当时研究的是什么？","你知道后来项目获奖了吗？",
                      "告诉你，后来得奖了。你还记得那次实验吗？","举个例子"):
-            self.model.side_effect = [json.dumps(dict(focus=[],searches=[query("实验报告")])),
-                                      json.dumps(dict(profile=[],searches=[]))]
+            self.model.side_effect = [json.dumps(dict(focus=[],limit=12,searches=[query("实验报告")])),
+                                      json.dumps(dict(profile=[],limit=0,searches=[]))]
             self.assertEqual(self.agent.query(dict(req,question=text)),{"kind":"unsupported"})
         self.assertEqual(self.model.call_count,8)
-        self.model.return_value = json.dumps(dict(focus=[],searches=[]))
+        self.model.return_value = json.dumps(dict(focus=[],limit=0,searches=[]))
         self.model.side_effect = None
         with self.assertRaises(InvalidReply):
             self.agent.query(dict(req,question="那你当时在做什么？"))
@@ -301,11 +359,14 @@ class ExplorationTests(TestCase):
     def test_model_transport_uses_its_own_strict_schema(self, chat, _key):
         from functools import partial
         self.agent.explore = partial(openai_api.structured,openai_api.MODELS[0])
-        chat.return_value = json.dumps(dict(searches=[query("实验报告")]))
+        chat.return_value = json.dumps(dict(limit=5,searches=[query("实验报告")]))
         self.plan()
         body = chat.call_args.args[1]
         self.assertFalse(body["store"])
         self.assertEqual(body["response_format"]["json_schema"]["name"],"plan_search")
         self.assertTrue(body["response_format"]["json_schema"]["strict"])
+        schema = body["response_format"]["json_schema"]["schema"]
+        self.assertIn("limit",schema["required"])
+        self.assertEqual(schema["properties"]["limit"],dict(type="integer",minimum=1,maximum=48))
         self.assertNotIn("自然回应来信",str(body["messages"]))
         self.assertNotIn("光学",str(body["messages"]))

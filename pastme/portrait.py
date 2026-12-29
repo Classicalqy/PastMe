@@ -343,16 +343,18 @@ class Snapshot:
         return replace(self, version=secrets.token_urlsafe(24), notes=(), events=(), choices=(),excluded=(), discarded=0)
 
 
-def anchors(notes, focus):
+def anchors(notes, focus, limit):
     """Bring the model's chosen claims back to their original, reviewable sources."""
     picked = [notes[i-1] for i in focus]
+    # Skip an oversized choice rather than pinning just one side of it.
+    picked = [n for n in picked if not isinstance(n,Choice) or len(n.sources)<=limit]
     rows = [n.sources if isinstance(n,Note) else n.priority() for n in picked]
     # Never separate a decision rule from its exceptions.
     choices = [n for n in picked if isinstance(n,Choice)]
     if choices:
-        return tuple(dict.fromkeys(choices[0].sources+tuple(row[0] for row in rows)))[:6]
+        return tuple(dict.fromkeys(choices[0].sources+tuple(row[0] for row in rows)))[:min(6,limit)]
     items = (group[pos] for pos in range(3) for group in rows if len(group)>pos)
-    return tuple(dict.fromkeys(items))[:3]
+    return tuple(dict.fromkeys(items))[:min(3,limit)]
 
 
 def attach(packet,snapshot,selected):

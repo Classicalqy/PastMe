@@ -50,13 +50,13 @@ class PortraitTests(TestCase):
 
     def explore(self,view,focus=(1,),**extra):
         self.model.return_value=json.dumps({"focus":list(focus),
-            "searches":[dict(query="胶片相机",days=100,around=0)]})
+            "limit":8,"searches":[dict(query="胶片相机",days=100,around=0)]})
         return self.agent.query({**self.point,"mode":"voice","question":"你最近在学什么",
                                  "action":"explore","portraitId":view["id"],**extra})
 
     def compose(self,view,plan,use,**extra):
         self.model.return_value=json.dumps({"profile":[dict(topic="光学",detail="在写光学实验报告",
-                                                kind="明确表达",refs=[1],relevant=True)],"searches":[]})
+                                                kind="明确表达",refs=[1],relevant=True)],"limit":0,"searches":[]})
         return self.agent.query({**self.point,"mode":"voice","question":"你最近在学什么",
                                  "action":"compose","portraitId":view["id"],"use":use,
                                  "preview":plan["preview"],**extra})
@@ -201,8 +201,8 @@ class PortraitTests(TestCase):
         request=dict(self.point,mode="voice",question="你最近在学什么",action="answer",portraitId=s["id"])
         self.model.reset_mock()
         self.model.side_effect=[
-            json.dumps(dict(focus=[1],searches=[dict(query="光学",days=3,around=0)])),
-            json.dumps(dict(profile=[],searches=[dict(query="胶片相机",days=100,around=0)])),
+            json.dumps(dict(focus=[1],limit=8,searches=[dict(query="光学",days=3,around=0)])),
+            json.dumps(dict(profile=[],limit=4,searches=[dict(query="胶片相机",days=100,around=0)])),
             json.dumps(dict(profile=[dict(topic="光学",detail="在写光学实验报告",kind="明确表达",
                                           refs=[2],relevant=True)])),
         ]
@@ -235,9 +235,9 @@ class PortraitTests(TestCase):
                 self.agent.query({**request,**extra})
         self.model.assert_not_called()
         self.model.side_effect=[
-            json.dumps(dict(focus=[1],searches=[dict(query=q,days=0,around=0) for q in ("光学","胶片相机")])),
+            json.dumps(dict(focus=[1],limit=8,searches=[dict(query=q,days=0,around=0) for q in ("光学","胶片相机")])),
             json.dumps(dict(profile=[dict(topic="光学",detail="在写光学实验报告",kind="明确表达",
-                                          refs=[1],relevant=True)],searches=[])),
+                                          refs=[1],relevant=True)],limit=0,searches=[])),
         ]*2
         reply=self.agent.query(request)
         self.assertEqual(reply["evidence"],[s["records"][i]])

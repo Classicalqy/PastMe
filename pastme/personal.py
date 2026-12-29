@@ -430,24 +430,18 @@ class PersonalAgent:
                 can_chat = bool(automatic and history and not expand and not INVITATION.search(question)
                                 and not voice.requires_memory(question) and not overview(question)
                                 and not re.search(r"还记得|当时|那时候|以前|之前|那时|最初|原先|举例|展开",question))
-                probes, targets, intents = exploration.plan(self.explore, planning, blocked,
-                                                           allow_dialogue=can_chat,conversational=True)
-                if can_chat and not probes:
+                step, targets, intents = exploration.plan(self.explore, planning, blocked,
+                                                         allow_dialogue=can_chat,conversational=True)
+                if step is None:
                     packet["意图"] = list(intents)
                     return self._respond(point,start,end,history,packet)
-                anchors = portrait.anchors(notes, targets)
+                anchors = portrait.anchors(notes, targets, step.limit)
                 if "更换话题" in intents or (automatic and intents and not expand and
                         not {"延续话题","回答反问"}.intersection(intents)):
                     prior = ()
-                pins = tuple(dict.fromkeys(anchors+exploration.revisit(prior,pool)))[:max(4,len(anchors))]
-                fresh = exploration.retrieve(probes, pool, end, self.index, exploration.FIRST-len(pins), pins)
-                found = anchors+fresh+pins[len(anchors):]
-                if snapshot and found:
-                    # Keep independent fresh search hits and use up to two later slots for context.
-                    n = min(len(found),max(len(anchors),exploration.FIRST-2))
-                    neighbors = episodes.extend(snapshot.threads,pool,found[:n],end)
-                    found = tuple(dict.fromkeys(found[:n]+neighbors+found[n:]))[:exploration.FIRST]
-                search = exploration.Plan(found, (probes,),intents=intents)
+                found = exploration.initial(step, pool, end, self.index, anchors=anchors, prior=prior,
+                                            threads=snapshot.threads if snapshot else ())
+                search = exploration.Plan(found, (step,),intents=intents)
             else:
                 search = self._search(payload.get("preview"))
             if search.intents:
@@ -510,15 +504,15 @@ class PersonalAgent:
                     portrait.attach(review,snapshot,selected)
                 if snapshot:
                     review["经历顺序"] = episodes.numbered(selected,snapshot.threads)
-                facets, probes = exploration.synthesize(self.explore, review, search.rounds, selected,
-                                                        prior, cutoff, blocked, include_queries=not excluded)
+                facets, step = exploration.synthesize(self.explore, review, search.rounds, selected,
+                                                      prior, cutoff, blocked, include_queries=not excluded)
                 excluded += search.omitted
-                if not probes or len(search.rounds)>=2:
+                if step is None or len(search.rounds)>=2:
                     break
-                probes, fresh = exploration.follow_up(probes, pool, end, self.index, search.records+search.omitted)
+                step, fresh = exploration.follow_up(step, pool, end, self.index, search.records+search.omitted)
                 if not fresh:
                     break
-                search = replace(search, records=fresh+selected, rounds=(*search.rounds, probes),
+                search = replace(search, records=fresh+selected, rounds=(*search.rounds, step),
                                  omitted=excluded,added=len(fresh))
                 if not automatic:
                     updated = self._preview(packet, point, search.records, style, True, pending, False,

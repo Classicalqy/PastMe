@@ -7,12 +7,7 @@
 .daybook .db-shuffle { color:var(--rust); font-size:14px; padding-block:10px }
 .daybook input { color:inherit; font:inherit; background:transparent; border:0; min-width:0 }
 .daybook input:focus-visible { outline:2px solid #ba876a; outline-offset:3px; border-radius:3px }
-.db-query,.db-calendar,.db-page { border:1px solid var(--line); background:var(--sheet); border-radius:14px }
-.db-query { padding:10px 12px 10px 20px; gap:19px; box-shadow:0 3px 10px #714c2410 }
-.db-query input[type=date] { color:var(--rust); font-size:14px; max-width:145px }
-.db-query input[type=text] { flex:1; border-left:1px solid var(--line); padding:3px 0 3px 18px; font-size:16px }
-.db-query button { background:var(--rust); color:#fff; width:36px; height:36px; border-radius:50%; justify-content:center }
-.db-query button:hover { background:#783c28 }
+.db-calendar,.db-page { border:1px solid var(--line); background:var(--sheet); border-radius:14px }
 .db-pair { display:grid; grid-template-columns:minmax(0,1fr) 315px; gap:20px; align-items:start }
 .db-picker { display:grid; gap:12px }
 .db-calendar { padding:15px 19px 13px }
@@ -76,18 +71,10 @@
   .db-time { order:-1; border:0; border-bottom:1px solid var(--line); padding:11px 0; margin-bottom:9px }
   .db-caption h2 { font-size:21px }
   .db-answer { font-size:18px; margin-bottom:14px }
-  .db-query { padding:8px; gap:8px; flex-wrap:wrap }
-  .db-query input[type=date] { width:125px; font-size:13px }
-  .db-query input[type=text] { padding-left:10px }
-  .db-query input[type=text]::placeholder { font-size:13px }
-  .db-query button { width:32px; height:32px }
   .db-grid button { width:min(35px,100%) }
   .db-stats { grid-template-columns:1fr }
 }
 @media(max-width:510px) {
-  .db-query { display:grid; grid-template-columns:1fr 36px; padding:10px 13px; gap:8px }
-  .db-query input[type=date] { grid-column:span 2; max-width:none; width:100%; border-bottom:1px solid var(--line); padding-bottom:8px }
-  .db-query input[type=text] { border:0; padding-left:0 }
   .db-line { display:grid; grid-template-columns:1fr auto; gap:2px }
   .db-line span { grid-row:2; grid-column:span 2 }
   .daybook .mode.live { font-size:11px; padding-inline:5px }

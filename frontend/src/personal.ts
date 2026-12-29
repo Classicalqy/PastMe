@@ -17,7 +17,9 @@ export type Voice = {
   stateDays:number,state:{topic:string,focus:string,kind:string,daysAgo:number}[],
   patterns:{scene:string,pattern:string}[]
 }
-export type Exploration = {rounds:{query:string,days:number,nearby:boolean}[][],added:number}
+// Match FIRST and EXTRA in pastme/exploration.py for disclosure and validation.
+export const evidenceLimits = {initial:48, additional:16} as const
+export type Exploration = {rounds:{query:string,days:number,nearby:boolean}[][],limits:number[],added:number}
 export type Facet = {topic:string,detail:string,kind:'明确表达'|'提问线索'|'可能的倾向',relevant:boolean,sources:Quote[]}
 export type Statement = {kind:'事实'|'推测'|'回应'|'追问',text:string,refs:number[]}
 export type Preview = {kind:'preview',preview:string,records:Quote[],examples:Example[],exploration?:Exploration,
@@ -100,7 +102,11 @@ function validStatements({statements,body,sources,excerptsOnly,dialogueOnly}:Let
 
 function validExploration(value:Exploration) {
   return value && Array.isArray(value.rounds) && [1,2].includes(value.rounds.length)
-    && Number.isInteger(value.added) && (value.rounds.length===1 ? value.added===0 : value.added>0 && value.added<=6)
+    && Array.isArray(value.limits) && value.limits.length===value.rounds.length
+    && value.limits.every((n,i)=>Number.isInteger(n) && n>=1 &&
+      n<=(i?evidenceLimits.additional:evidenceLimits.initial))
+    && Number.isInteger(value.added) && (value.rounds.length===1 ? value.added===0 :
+      value.added>0 && value.added<=value.limits[1])
     && value.rounds.every((step,i)=>Array.isArray(step) && step.length>0 && step.length<=(i?3:6)
       && step.every(q=>q && typeof q.query==='string' && q.query.length && [...q.query].length<=80 &&
         Number.isInteger(q.days) && q.days>=0 && q.days<=36500 && typeof q.nearby==='boolean'))
@@ -114,7 +120,7 @@ function validProfile(items:Facet[],count:number) {
 }
 
 function validEvidence(records:Quote[],profile:Facet[],sources:Quote[],search:Exploration,point:Point) {
-  if(!validRecords(records,10+search.added) || records.length<=search.added ||
+  if(!validRecords(records,search.limits[0]+search.added) || records.length<=search.added ||
      !records.every(m=>withinPoint(m,point)) || !validProfile(profile,records.length) ||
      !validRecords(sources,records.length) || !sources.length) return false
   const contains=(items:Quote[],m:Quote)=>items.some(q=>q.date===m.date && q.at===m.at &&
@@ -148,7 +154,7 @@ export async function personal(request:Request, signal:AbortSignal, selection?:S
     return result
   }
   if(guided ? !validExploration(result.exploration) : result.exploration || result.profile) throw new Error('invalid_reply')
-  const limit=guided ? 10+result.exploration.added : 8
+  const limit=guided ? result.exploration.limits[0]+result.exploration.added : 8
   if(action!=='send' && action!=='answer' && result.kind==='preview' && typeof result.preview==='string'
     && validRecords(result.records,limit)) {
     const {examples=[],contextTurns=request.parent?1:0,openIndices=[],required=mode==='memory',

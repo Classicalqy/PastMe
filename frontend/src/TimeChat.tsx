@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from 'react'
 import {ArrowUpRight, Compass, Feather, MessageCircle, RotateCcw, X} from 'lucide-react'
 import {human,type Point} from './day.ts'
 import {DatedPortrait,ProfileSummary,useDatedPortrait} from './DatedPortrait.tsx'
-import {initialSelection, personal, personalError, type Preview, type Quote, type Letter, type Mode, type Voice,
+import {evidenceLimits, initialSelection, personal, personalError, type Preview, type Quote, type Letter, type Mode, type Voice,
   type Example, type Exploration, type Facet, type Snapshot} from './personal.ts'
 import './timechat.css'
 
@@ -40,9 +40,9 @@ function Citations({reply}:{reply:Letter}) {
 
 function SearchSteps({search}:{search:Exploration}) {
   return <details className="tc-search">
-    <summary>查看模型查找的 {search.rounds.flat().length} 条线索</summary>
+    <summary>查看检索范围和 {search.rounds.flat().length} 个搜索词</summary>
     {search.rounds.map((step,i)=><div key={i}>
-      <strong>{i?'根据原话补查':'第一次查找'}</strong>
+      <strong>{i?'补查':'首查'} · 模型计划最多{i?'新增':'查找'} {search.limits[i]} 条原话</strong>
       {step.map((s,j)=><p key={j}><span>{s.nearby?'同段对话':s.days?'近 '+s.days+' 天':'全部历史'}</span>{s.query}</p>)}
     </div>)}
     <p>这些是模型提出的搜索词，可能包含猜测。请以原话为准。</p>
@@ -126,7 +126,7 @@ function Selection({plan,use,samples,toggle,toggleSample,log,offer,onOffer,busy}
       {plan.expandedFrom && <p className="tc-subject">继续展开「{plan.expandedFrom}」</p>}
       {search ? <>
         <p>{search.added?'模型根据上次勾选的内容补查了其他线索。新原话排在前面，还没有发给模型。':
-          '模型提出搜索方向，本机按相关性和时间找出原话。勾选可用于整理画像的内容，模型会判断哪些与这次来信有关。'}</p>
+          '模型根据问题决定查什么、查多少条。本机按相关性和时间筛选，只把你勾选的原话发给模型。'}</p>
         <SearchSteps search={search}/>
       </>:<p>相近的记忆优先看近期。{plan.mode==='memory' && '下方按时间排列。'}<strong>发送时会附上勾选的原话。</strong></p>}
       {plan.records.map((record,i)=><label key={i}>
@@ -357,7 +357,9 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
             {!reply.excerptsOnly && !!reply.sources.length && <Citations reply={reply}/>}
             {reply.profile && <Portrait items={reply.profile}/>}
             {reply.exploration && <SearchSteps search={reply.exploration}/>}
-            {reply.evidence && <details><summary>本轮发给模型的 {reply.evidence.length} 条原话</summary>
+            {reply.evidence && <details>
+              <summary>发给模型的 {reply.evidence.length} 条原话{reply.exploration?.added ?
+                `（首轮 ${reply.evidence.length-reply.exploration.added}，补查 ${reply.exploration.added}）` : ''}</summary>
               {reply.evidence.map((record,j)=><RecordText key={j} record={record}/>)}
             </details>}
             {style && <details><summary>查看风格依据</summary><VoiceCard style={style}/>
@@ -405,7 +407,9 @@ function Conversation({point,hasToday,snapshot,open,setOpen,enter,disabled,prepa
             </div>}
             {guided && question && !busy && <p className="tc-disclosure">{automatic?
               '发送后，OpenAI 会收到时刻、来信'+(log.length?'和最近 '+Math.min(4,log.length)+' 轮问答':'')+
-                '，按需附上画像摘要、表达习惯和最多 16 条原话，按用量计费。':plan?
+                '，按需附上画像摘要和表达习惯。模型按问题决定检索量，每题最多发送 '+
+                (evidenceLimits.initial+evidenceLimits.additional)+' 条候选原话（首查 '+evidenceLimits.initial+
+                '，补查 '+evidenceLimits.additional+'）。按用量计费。':plan?
               '确认后将向 OpenAI 发送勾选的原话。'+(plan.exploration?.added?'取消勾选仅影响后续发送。':'如需补查，会先让你确认新原话。'):
               '查找时向 OpenAI 发送时刻、来信'+(snapshot.notes.length?snapshot.generated?'、画像摘要':'、本机主题标签':'')+
                 (log.length?'和最近 '+Math.min(4,log.length)+' 轮问答':'')+'，按 API 用量计费。'}</p>}

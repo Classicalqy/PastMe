@@ -28,7 +28,7 @@ def record(text, day, chat):
 
 
 def search(q, **kw):
-    return json.dumps(dict(searches=[dict(query=q,days=0,around=0)],focus=[]) | kw)
+    return json.dumps(dict(limit=10,searches=[dict(query=q,days=0,around=0)],focus=[]) | kw)
 
 
 def answer(*parts):
@@ -78,7 +78,7 @@ class ContinuityTests(TestCase):
 
     def start(self):
         self.planner.side_effect=[search("微型望远镜",intents=["回忆事实"]),
-            json.dumps(dict(profile=[facet("望远镜","图像边缘偏蓝，问过软件校正",[1,2])],searches=[]))]
+            json.dumps(dict(profile=[facet("望远镜","图像边缘偏蓝，问过软件校正",[1,2])],limit=0,searches=[]))]
         self.writer.return_value=answer(("事实","我还在琢磨微型望远镜图像边缘偏蓝能不能用软件校正",
                                         [(1,"微型望远镜"),(2,"微型望远镜")]))
         v=self.ask("你最近在做什么？")
@@ -113,6 +113,19 @@ class ContinuityTests(TestCase):
         items=PersonalAgent(Daybook([alt,self.rows[2]]),self.writer).items
         self.assertEqual(episodes.group(items),())
 
+    def test_one_requested_quote_includes_portrait_and_history_in_the_limit(self):
+        s=self.build()
+        self.planner.reset_mock()
+        self.planner.return_value=search("实验报告",limit=1,focus=[1,2])
+        plan=self.agent.query(dict(POINT,action="explore",mode="voice",question="我在写什么？",portraitId=s["id"]))
+        self.assertEqual(plan["exploration"]["limits"],[1])
+        self.assertEqual([r["text"] for r in plan["records"]],[SCOPE])
+        parent=self.start()["context"]
+        self.planner.return_value=search("非线性物理",limit=1,intents=["延续话题"])
+        follow=self.agent.query(dict(POINT,action="explore",mode="voice",question="实验报告呢？",
+                                     portraitId=s["id"],parent=parent))
+        self.assertEqual([r["text"] for r in follow["records"]],[REPORT])
+
     def test_excluded_endpoints_and_invalid_decisions_do_not_leave(self):
         s=self.build(omit=[COLOR,OTHER])
         self.assertEqual(s["events"],[])
@@ -135,7 +148,7 @@ class ContinuityTests(TestCase):
                 return search("项目",focus=[focus],intents=["假设选择"])
             docs=json.loads(prompt[1]["content"])["原话"]
             indices=[m["编号"] for m in docs if m["text"] in (CHOOSE,AGAIN,OTHER)]
-            return json.dumps(dict(profile=[facet("选课题","亲手搭仪器，时间紧就用现成仪器",indices)],searches=[]))
+            return json.dumps(dict(profile=[facet("选课题","亲手搭仪器，时间紧就用现成仪器",indices)],limit=0,searches=[]))
         self.planner.side_effect=plan
         self.writer.return_value=answer(("推测","我会先考虑能不能亲手搭仪器",[(1,"亲手搭仪器"),(2,"亲手搭仪器")]),
                                         ("推测","要是只有两周，我会用现成仪器",[(3,"用现成仪器")]))
@@ -171,7 +184,7 @@ class ContinuityTests(TestCase):
     def test_mixed_news_retrieves_only_past_evidence(self):
         parent=self.start()["context"]
         self.planner.side_effect=[search("非线性物理",intents=["分享消息","回忆事实","更换话题"]),
-            json.dumps(dict(profile=[facet("报告","想写非线性物理的感想",[1])],searches=[]))]
+            json.dumps(dict(profile=[facet("报告","想写非线性物理的感想",[1])],limit=0,searches=[]))]
         self.writer.return_value=answer(("回应","啊，太好了！",[]),
             ("事实","我当时想在报告里写非线性物理的感想",[(1,"非线性物理")]))
         v=self.ask("后来2027年论文发表了！当时实验报告想写什么？",parent)
@@ -183,7 +196,7 @@ class ContinuityTests(TestCase):
 
     def test_explicit_intents_and_unsafe_routing(self):
         p=self.start()["context"]
-        self.planner.return_value=json.dumps(dict(focus=[],searches=[],intents=["回答反问"]))
+        self.planner.return_value=json.dumps(dict(focus=[],limit=0,searches=[],intents=["回答反问"]))
         self.writer.return_value=json.dumps(dict(body="原来这样啊"))
         self.assertTrue(self.ask("这件事其实告一段落啦",p)["dialogueOnly"])
         self.planner.return_value=search("作业",intents=["invented"])

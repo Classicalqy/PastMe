@@ -23,43 +23,6 @@ export function fromHash(hash:string): Point|null {
   const m = /^#(\d{4}-\d\d-\d\d)(?:T((?:[01]\d|2[0-3]):[0-5]\d))?$/.exec(hash)
   return m && validDay(m[1]) ? {date:m[1],clock:m[2]??null} : null
 }
-function clockNumber(value:string) {
-  const digit = (s:string) => '零一二三四五六七八九'.indexOf(s.replace('两','二'))
-  if(value==='十') return '10'
-  if(value.length===1) return String(digit(value))
-  const [a,b] = value.split('十')
-  return String((a?digit(a):1)*10+(b?digit(b):0))
-}
-export function parseQuestion(input:string): Point|null {
-  const s = input.normalize('NFKC').trim()
-  const dates = [...s.matchAll(/(?<!\d)(\d{4})(?:\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})(?!\d)[日号]?|([-./])(\d{1,2})\4(\d{1,2})(?!\d))/g)]
-  if(dates.length!==1) return null
-  const [matched,y,m,d,,month,day] = dates[0]
-  const date = y+'-'+pad(Number(m??month))+'-'+pad(Number(d??day))
-  if(!validDay(date)) return null
-  const rest = s.replace(matched,'').replace(/\s/g,'')
-    .replace(/(?:[一二三四五]?(?:十[一二三四五六七八九]?)|[零一二三四五六七八九两])(?=[点时分])/g,clockNumber)
-  const time = /(凌晨|早上|上午|中午|下午|晚上|傍晚|夜里)?(\d{1,2})(?::(\d{1,2})|[点时](?:(半)|(\d{1,2})分?)?)/.exec(rest)
-  const extra = time ? rest.replace(time[0],'') : rest
-  // Reject ambiguous cutoffs instead of silently showing the rest of the day.
-  if(/[\d:秒]|凌晨|早上|上午|中午|下午|晚上|傍晚|夜里|半夜|[一二三四五六七八九十两]点/.test(extra)) return null
-  if(!time) return {date,clock:null}
-  const [,part,h,mm,half,min] = time
-  let hour = Number(h)
-  const minute = Number(mm??min??(half?30:0))
-  if(hour>23 || minute>59 || (part && hour>12)) return null
-  if(part) {
-    if(part==='凌晨' && hour===12) hour=0
-    else if(/下午|晚上|傍晚|夜里/.test(part)) {
-      if(hour===0 || (hour===12 && part!=='下午')) return null
-      if(hour<12) hour+=12
-    } else if(part==='中午' && hour<11) {
-      if(hour!==1 && hour!==2) return null
-      hour+=12
-    }
-  }
-  return {date,clock:pad(hour)+':'+pad(minute)}
-}
 
 export function monthGrid(month:string) {
   const [y,m] = month.split('-').map(Number)

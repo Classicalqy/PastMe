@@ -1,8 +1,8 @@
 import {useEffect, useState} from 'react'
-import {ArrowRight, BookOpen, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Shuffle} from 'lucide-react'
+import {BookOpen, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Shuffle} from 'lucide-react'
 import {Art, Logo} from './ui.tsx'
 import {TimeChat,personalModel} from './TimeChat.tsx'
-import {fromHash, human, monthGrid, parseQuestion, shiftMonth, validDay, type Answer, type Counts, type Point} from './day.ts'
+import {fromHash, human, monthGrid, shiftMonth, validDay, type Answer, type Counts, type Point} from './day.ts'
 import './daybook.css'
 
 async function read<T>(request:object, signal:AbortSignal):Promise<T> {
@@ -120,7 +120,6 @@ function Explorer({days}:{days:Counts}) {
   const latest = all[all.length-1]
   const initial = ()=>fromHash(location.hash)??{date:latest,clock:null}
   const [point,setPoint] = useState<Point>(initial)
-  const [question,write] = useState('')
   const [invalid,warn] = useState(Boolean(location.hash && !fromHash(location.hash)))
   const {date,clock} = point
   const prev = all.filter(day=>day<date).at(-1)
@@ -130,17 +129,15 @@ function Explorer({days}:{days:Counts}) {
   function choose(date:string,clock:string|null=null) {
     if(!validDay(date)) return
     warn(false)
-    write('')
     setPoint({date,clock})
-    // Only an explicit deep link contains a date. Keep subsequent lookups
-    // and all question text out of the browser's history.
+    // Only an explicit deep link contains a date. Keep subsequent lookups private.
     if(location.hash) history.replaceState(null,'',location.pathname)
   }
   useEffect(()=>{
     function change() {
       const selected = fromHash(location.hash)
-      if(selected) {setPoint(selected);warn(false);write('')}
-      else if(location.hash) warn(true)
+      if(selected) setPoint(selected)
+      warn(Boolean(location.hash && !selected))
     }
     window.addEventListener('hashchange',change)
     return ()=>window.removeEventListener('hashchange',change)
@@ -163,19 +160,7 @@ function Explorer({days}:{days:Counts}) {
           <div className="row cutoff"><CalendarDays size={14}/>星期{'日一二三四五六'[weekday]}　{clock?'截至 '+clock:'全天'} · 北京时间</div>
         </div>
       </section>
-      <form className="db-query row" autoComplete="off" onSubmit={event=>{
-        event.preventDefault()
-        const selection = question.trim() ? parseQuestion(question) : {date,clock:null}
-        if(selection) choose(selection.date,selection.clock)
-        else warn(true)
-      }}>
-        <input aria-label="选择日期" type="date" min="1900-01-01" max="9998-12-31" value={date}
-          onChange={event=>choose(event.target.value,clock)}/>
-        <input type="text" aria-label="按日期提问" placeholder={human(date)+'你在干什么？'} maxLength={120}
-          value={question} spellCheck={false} onChange={e=>{write(e.target.value);warn(false)}}/>
-        <button className="row" type="submit" aria-label="查询这一天"><ArrowRight size={20}/></button>
-      </form>
-      {invalid && <p role="alert">请写一个完整、有效的日期，可加具体时分。比如「{human(date)}下午三点你在做什么？」</p>}
+      {invalid && <p role="alert">链接中的日期或时间无效，请在日历中重新选择。</p>}
       <div className="db-pair">
         <section className="db-page">
           <Reading key={date+(clock??'')} point={point} choose={choose}/>

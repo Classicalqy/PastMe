@@ -29,7 +29,7 @@ test('statement citations must reproduce the reply and point into its own eviden
   const statement={kind:'事实',text:'我在看画展',refs:[0]}
   const reply={kind:'model',mode:'voice',body:statement.text,context:'u',sources:[records[0]],
     evidence:[records[0]],profile:[{kind:'明确表达',topic:'画展',detail:'看展',relevant:true,sources:[records[0]]}],
-    exploration:{rounds:[[{query:'画展',days:3,nearby:false}]],added:0}}
+    exploration:{rounds:[[{query:'画展',days:3,nearby:false}]],limits:[4],added:0}}
   const send=s=>personal(request,signal,{action:'answer'},async()=>response({...reply,statements:[s]}))
   assert.equal((await send(statement)).body,statement.text)
   for(const change of [{refs:[]},{refs:[1]},{refs:[true]},{kind:'随便猜的'},{text:'已结束'}])
@@ -52,7 +52,7 @@ test('one send accepts a complete automatic answer including additional evidence
   const request={...point,mode:'voice',parent:'earlier',portraitId:'snapshot'}
   const rounds=[[{query:'画展',days:30,nearby:false}],[{query:'笔记',days:7,nearby:true}]]
   const answer={kind:'model',mode:'voice',context:'next',body:'我在看画展',sources:[records[0]],style:null,
-    exploration:{rounds,added:1},evidence:records,
+    exploration:{rounds,limits:[4,2],added:1},evidence:records,
     profile:[{topic:'爱好',kind:'明确表达',detail:'我在看画展',sources:[records[0]],relevant:true}]}
   let calls=0
   const ask=data=>personal(request,signal,{action:'answer'},async(_,opts)=>{
@@ -69,6 +69,24 @@ test('one send accepts a complete automatic answer including additional evidence
     await assert.rejects(ask(bad),/invalid_reply/)
   }
   await assert.rejects(personal({...point,mode:'voice'},signal,{action:'answer'}),/bad_input/)
+})
+
+test('automatic evidence respects the model limits for this question and both hard ceilings',async()=>{
+  const request={...point,mode:'voice',portraitId:'snapshot'}
+  const rounds=[[{query:'画展',days:30,nearby:false}],[{query:'笔记',days:7,nearby:true}]]
+  const evidence=[records[0],...Array.from({length:64},(_,i)=>({...records[1],text:'画展笔记 '+i}))]
+  const ask=(initial,added,limits)=>personal(request,signal,{action:'answer'},async()=>response({
+    kind:'model',mode:'voice',context:'next',body:'我在看画展',sources:[records[0]],style:null,
+    profile:[{topic:'爱好',kind:'明确表达',detail:'我在看画展',sources:[records[0]],relevant:true}],
+    evidence:evidence.slice(0,initial+added),exploration:{rounds:added?rounds:rounds.slice(0,1),limits,added}
+  }))
+  for(const values of [[1,0,[1]],[4,0,[7]],[30,3,[36,5]],[48,0,[48]],[48,16,[48,16]]]){
+    assert.equal((await ask(...values)).evidence.length,values[0]+values[1])
+  }
+  for(const values of [[1,0,[]],[1,0,[true]],[1,0,[1.5]],[2,0,[1]],[2,0,[2,1]],[1,0,[49]],
+    [1,2,[1,1]],[1,1,[1,17]],[1,1,[1]],[49,16,[48,16]],[48,17,[48,16]]]){
+    await assert.rejects(ask(...values),/invalid_reply/)
+  }
 })
 
 test('only explicitly conversational follow-ups may omit automatic search results',async()=>{
@@ -226,13 +244,13 @@ test('model exploration sends a question, pauses for fresh evidence and checks t
   const req={...point,mode:'voice'}
   const probes=[{query:'画展',days:7,nearby:false}]
   const draft={kind:'preview',mode:'voice',style:null,required:true,records,preview:'first',
-    exploration:{rounds:[probes],added:0}}
+    exploration:{rounds:[probes],limits:[3],added:0}}
   const first=await personal(req,signal,{action:'explore'},async(_,opts)=>{
     assert.deepEqual(JSON.parse(opts.body),{...req,action:'explore'})
     return response(draft)
   })
   const more={...draft,preview:'second',records:[{...records[0],text:'新线索'},records[0]],
-    exploration:{rounds:[probes,[{query:'画册',days:7,nearby:true}]],added:1}}
+    exploration:{rounds:[probes,[{query:'画册',days:7,nearby:true}]],limits:[3,2],added:1}}
   const next=await personal(req,signal,{action:'compose',use:[0],preview:first.preview},async(_,opts)=>{
     assert.deepEqual(JSON.parse(opts.body),{...req,action:'compose',preview:'first',use:[0]})
     return response(more)
